@@ -23,6 +23,14 @@
     #screen p { font-size: 1.5rem; max-width: 34ch; margin: .25rem 0 1.25rem; }
     #screen .icon { font-size: 6rem; }
     button { font-size: 1.4rem; padding: .7rem 1.6rem; border-radius: 999px; border: 0; background: #ffd34d; color: #3a2400; cursor: pointer; }
+    #prompt { position: fixed; inset: 0; display: none; pointer-events: none; text-shadow: 0 2px 6px #000; }
+    #prompt.show { display: block; }
+    #prompt .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: rgba(11,27,58,.55); }
+    #prompt .split { position: absolute; inset: 0; display: flex; background: rgba(11,27,58,.35); }
+    #prompt .half { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; border-right: 3px dashed rgba(255,255,255,.4); }
+    #prompt .half:last-child { border-right: 0; }
+    #prompt .big { font-size: 6rem; } #prompt h1 { font-size: 3.4rem; margin: 0; } #prompt h2 { font-size: 2.4rem; margin: 0 0 .5rem; }
+    #prompt p { font-size: 1.6rem; margin: .4rem 0; } #prompt .small { font-size: 1rem; opacity: .7; }
     #hint { position: fixed; left: 12px; bottom: 10px; font-size: .9rem; opacity: .75; }
   </style>
 </head>
@@ -31,8 +39,9 @@
     <video id="video" playsinline muted></video>
     <canvas id="debug"></canvas>
   </div>
+  <div id="prompt"></div>
   <div id="screen"></div>
-  <div id="hint">D: debug overlay</div>
+  <div id="hint">D: debug overlay · R: record landmarks · keyboard P1 A/D/W/S, P2 arrows, Space = hands up</div>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

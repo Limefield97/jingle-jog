@@ -1,4 +1,5 @@
 // Debug overlay: mirrored skeletons, slot labels, half-frame divider, live stats. Toggle with D.
+import { CONFIG } from '../config.js';
 const BONES = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[0,11],[0,12]];
 const COLORS = { left: '#5ee1ff', right: '#ff8ad6' };
 
@@ -23,9 +24,24 @@ export function createDebug(canvas, video) {
     return (x, y) => [ox + (1 - x) * vw * s, oy + y * vh * s];
   }
 
+  // Neutral and threshold lines per calibrated player, in the player's own units.
+  function drawZones(map, players, gestures) {
+    const G = CONFIG.gestures;
+    gestures.forEach((g, i) => {
+      const c = g && g.cal; if (!c) return;
+      ctx.lineWidth = 2; ctx.strokeStyle = COLORS[players[i].slot]; ctx.fillStyle = COLORS[players[i].slot];
+      const vline = (x, dash) => { const [sx] = map(1 - x, 0); ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, innerHeight); ctx.stroke(); };
+      const hline = (y, dash) => { const [x0, sy] = map(1, y), [x1] = map(0, y); ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(x0, sy); ctx.lineTo(x1, sy); ctx.stroke(); };
+      ctx.globalAlpha = 0.6;
+      vline(c.x, []); vline(c.x - G.laneEnter * c.shW, [4, 6]); vline(c.x + G.laneEnter * c.shW, [4, 6]);
+      hline(c.y, []); hline(c.y - G.jumpRise * c.torso, [4, 6]); hline(c.y + G.duckHip * c.torso, [4, 6]);
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+    });
+  }
+
   return {
     setDelegate(d) { stats.delegate = d; },
-    draw(players) {
+    draw(players, gestures = []) {
       stats.frames++;
       const now = performance.now();
       if (now - stats.t0 >= 1000) { stats.fps = Math.round(stats.frames * 1000 / (now - stats.t0)); stats.frames = 0; stats.t0 = now; }
@@ -52,10 +68,19 @@ export function createDebug(canvas, video) {
         ctx.fillText(p.id, hx, hy - 20);
         ctx.globalAlpha = 1;
       }
-      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(10, 10, 230, 78);
+      drawZones(map, players, gestures);
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(10, 10, 330, 190);
       ctx.fillStyle = '#fff'; ctx.font = '16px ui-monospace, monospace'; ctx.textAlign = 'left';
       ctx.fillText(`pose fps: ${stats.fps}  (${stats.delegate})`, 20, 34);
-      players.forEach((p, i) => ctx.fillText(`${p.id}: ${p.present ? (p.live ? 'tracking' : 'lost...') : 'absent'}`, 20, 56 + i * 20));
+      players.forEach((p, i) => {
+        const g = gestures[i];
+        ctx.fillText(`${p.id}: ${p.present ? (p.live ? 'tracking' : 'lost...') : 'absent'}`, 20, 56 + i * 70);
+        if (g) {
+          const flags = [g.ducking && 'DUCK', g.jumpFlash && 'JUMP', g.flapFlash && 'FLAP', g.handsUp && 'HANDS'].filter(Boolean).join(' ');
+          ctx.fillText(`lane ${g.lane}  x ${g.relX.toFixed(2)}sw  up ${g.up.toFixed(2)}tl`, 20, 74 + i * 70);
+          ctx.fillText(flags, 20, 92 + i * 70);
+        }
+      });
     },
   };
 }

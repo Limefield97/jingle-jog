@@ -8,5 +8,17 @@ export const CONFIG = {
     presentGraceSec: 0.5,      // a slot stays "present" this long after the last good pose
     stickyDistance: 0.2,       // single pose this close to a known slot keeps that slot
   },
+  smoothing: { minCutoff: 1.2, beta: 8, dCutoff: 1.0 },   // One Euro filter
+  calibration: { durationSec: 3, minSamples: 20 },
+  gestures: {
+    // All distances are in the player's own units: shoulder widths (x) or torso lengths (y).
+    laneEnter: 0.9, laneExit: 0.5,       // shoulder widths from neutral hip x
+    jumpRise: 0.18, jumpShoulderRise: 0.09, jumpVelocityRise: 0.10, jumpWindowSec: 0.25,
+    jumpMaxLateral: 0.6, jumpCooldownSec: 0.4,
+    duckHip: 0.25, duckShoulder: 0.3, duckMinSec: 0.4,
+    handsUpHoldSec: 0.8,
+    flapUp: 0.15, flapDown: 0.0, flapMaxSec: 0.8,   // wrists vs shoulders, in torso lengths
+    minLandmarkVisibility: 0.4,
+  },
   camera: { width: 1280, height: 720, frameRate: 30 },
 };
