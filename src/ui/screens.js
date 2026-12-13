@@ -26,3 +26,16 @@ export function showCalibration(progress) {
     : `<h2>${name}</h2>${ring(p, p >= 1 ? '✔' : '🧍', color)}<p>Stand still, arms down</p>`}</div>`;
   showPrompt(`<div class="split">${half(progress[0], 'P1', '#5ee1ff')}${half(progress[1], 'P2', '#ff8ad6')}</div>`);
 }
+
+export function showCountdown(text) {
+  showPrompt(`<div class="center clear"><div class="count">${text}</div></div>`);
+}
+
+// results: [{label, score, presents, distance, best}], again: hands-up progress 0..1 or null while locked.
+export function showResults(results, againProgress) {
+  const card = (r) => `<div class="card"><h2>${r.label}</h2><div class="score">${r.score}</div>
+    <p>🎁 ${r.presents} presents</p><p>📏 ${r.distance} m</p>${r.best ? '<p class="best">New best! ⭐</p>' : ''}</div>`;
+  showPrompt(`<div class="center"><h1>Nice run!</h1><div class="cards">${results.map(card).join('')}</div>
+    ${againProgress === null ? '' : `<p>Raise both hands: <b>Again!</b></p>${ring(againProgress, '🙌', '#ffd34d')}`}
+    <p class="small">Keyboard: Space</p></div>`);
+}

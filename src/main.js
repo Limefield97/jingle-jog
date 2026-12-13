@@ -1,14 +1,17 @@
 import { startCamera } from './pose/camera.js';
-import { createTracker, onVideoFrames } from './pose/tracker.js';
-import { createPlayers } from './pose/players.js';
+import { createTracker } from './pose/tracker.js';
 import { createDebug } from './pose/debug.js';
-import { createMeasurer, createCalibrator, createDetector, createHandsUp } from './pose/gestures.js';
-import { createKeyboard } from './pose/keyboard.js';
-import { showReady, showCalibration, hidePrompt } from './ui/screens.js';
-import { CONFIG } from './config.js';
+import { createInput } from './pose/input.js';
+import { showReady, showCalibration, showCountdown, showResults, hidePrompt } from './ui/screens.js';
+import { buildHud, updateHud } from './ui/hud.js';
+import { createWorld } from './game/world.js';
+import { createRound } from './game/modes.js';
+import { submitScore } from './game/progress.js';
+import { sfx } from './audio/sfx.js';
 
 const video = document.getElementById('video');
 const screen = document.getElementById('screen');
+const kbOnly = new URLSearchParams(location.search).has('kb');   // ?kb=1 plays without a camera
 
 const MESSAGES = {
   denied: ['🚫📷', 'Camera is blocked', 'Click the camera icon in the address bar, choose Allow, then try again.'],
@@ -22,104 +25,95 @@ const MESSAGES = {
 function showScreen(kind, retry) {
   const [icon, title, text] = MESSAGES[kind] || MESSAGES.unknown;
   screen.innerHTML = `<div class="icon">${icon}</div><h1>${title}</h1><p>${text}</p>`;
-  if (retry) {
-    const b = document.createElement('button'); b.textContent = 'Try again'; b.onclick = retry; screen.appendChild(b);
-  }
+  if (retry) { const b = document.createElement('button'); b.textContent = 'Try again'; b.onclick = retry; screen.appendChild(b); }
+  const k = document.createElement('p'); k.className = 'small'; k.innerHTML = 'No camera? <a href="?kb=1" style="color:#ffd34d">Play with the keyboard</a>';
+  screen.appendChild(k);
   screen.classList.add('show');
 }
 const hideScreen = () => screen.classList.remove('show');
 
 async function boot() {
-  showScreen('loading');
-  try {
-    await startCamera(video);
-  } catch (e) {
-    showScreen(e.kind || 'unknown', boot);
-    return;
-  }
-  let tracker;
-  try {
-    tracker = await createTracker();
-  } catch (e) {
-    console.error(e);
-    showScreen('unknown', boot);
-    return;
-  }
+  let tracker = null;
+  if (!kbOnly) {
+    showScreen('loading');
+    try { await startCamera(video); } catch (e) { showScreen(e.kind || 'unknown', boot); return; }
+    try { tracker = await createTracker(); } catch (e) { console.error(e); showScreen('unknown', boot); return; }
+  } else document.body.classList.add('kbonly');
   hideScreen();
 
-  const players = createPlayers();
-  const debug = createDebug(document.getElementById('debug'), video);
-  debug.setDelegate(tracker.delegate);
-  const keyboard = createKeyboard();
-  const recorder = createRecorder();
+  const debug = tracker ? createDebug(document.getElementById('debug'), video) : null;
+  if (debug) debug.setDelegate(tracker.delegate);
+  const input = createInput({ video, tracker, debug });
+  const world = createWorld(document.getElementById('game'));
+  const labels = ['P1', 'P2'];
 
-  // One context per slot (0 = left/P1, 1 = right/P2).
-  const ctxs = [0, 1].map(() => ({ meas: createMeasurer(), cal: createCalibrator(), hands: createHandsUp(), det: null, calibration: null, jumpAt: -9, flapAt: -9, state: null }));
-  let mode = 'ready';   // ready -> calibrating -> live
-  let pending = [null, null];
-  let tNow = 0;
-  const gestureView = () => ctxs.map((c) => c.state && { ...c.state, cal: c.calibration, jumpFlash: tNow - c.jumpAt < 0.4, flapFlash: tNow - c.flapAt < 0.4 });
+  let mode = 'ready', modeT = 0;       // ready -> calibrating -> countdown -> run -> results
+  let round = null, slots = [0], resultData = null, overAt = 0;
+  const setMode = (m) => { mode = m; modeT = 0; };
+  const anyHands = (inp) => inp.some((i) => i.handsUp);
+  const maxHands = (inp) => Math.max(...inp.map((i) => i.handsProgress));
 
-  function startCalibrating() {
-    mode = 'calibrating';
-    ctxs.forEach((c) => { c.cal.reset(); c.det = null; c.calibration = null; });
+  function beginCalibration() {
+    document.body.classList.remove('playing');
+    if (input.hasPose) { input.startCalibration(); setMode('calibrating'); } else beginCountdown();
   }
-  addEventListener('keydown', (e) => { if (e.key === 'c' || e.key === 'C') startCalibrating(); });
 
-  onVideoFrames(video, (now) => {
-    const t = now / 1000; tNow = t;
-    const poses = tracker.detect(video, now);
-    recorder.frame(poses, now);
-    const view = players.update(poses, t);
-    const kb = keyboard.poll();
-    let anyHandsUp = kb.some((k) => k.handsUp);
-    const handsProgress = [0, 0];
+  function beginCountdown() { startRound(); setMode('countdown'); }
 
-    view.forEach((p, i) => {
-      const c = ctxs[i];
-      const m = p.live ? c.meas.measure(p.landmarks, t) : null;
-      if (!p.present) { c.meas.reset(); pending[i] = null; }
-      const hu = c.hands.update(m, t);
-      handsProgress[i] = hu.progress;
-      if (hu.fire) anyHandsUp = true;
+  function startRound() {
+    slots = input.activeSlots(); if (!slots.length) slots = [0];
+    round = createRound({ players: slots.map(() => ({ assist: false })) });
+    world.build(slots.length);
+    buildHud(slots.length);
+    document.body.classList.add('playing');
+    if (debug) debug.setVisible(false);
+    world.resize();
+    resultData = null; overAt = 0;
+  }
 
-      if (mode === 'calibrating') {
-        const r = c.cal.add(p.present && hu.progress === 0 ? m : null, t);
-        pending[i] = p.present ? r.progress : null;
-        if (r.done && !c.det) { c.calibration = r.calibration; c.det = createDetector(r.calibration); }
-      }
-      if (c.det && m) {
-        const g = c.det.update(m, t);
-        if (g.jump) c.jumpAt = t;
-        if (g.flap) c.flapAt = t;
-        c.state = g;
-      } else if (!p.present) c.state = null;
-    });
+  let last = performance.now();
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min((now - last) / 1000, 0.05); last = now; modeT += dt;
+    const inp = input.consume();
 
     if (mode === 'ready') {
-      showReady(Math.max(...handsProgress));
-      if (anyHandsUp) startCalibrating();
+      showReady(maxHands(inp));
+      if (anyHands(inp)) beginCalibration();
     } else if (mode === 'calibrating') {
-      showCalibration(pending);
-      const present = view.filter((p) => p.present).length;
-      const allDone = present > 0 && view.every((p, i) => !p.present || ctxs[i].det);
-      if (allDone || anyHandsUp && present === 0) { mode = 'live'; hidePrompt(); }
+      showCalibration(input.calibrationProgress());
+      if (input.calibrationDone() || (modeT > 1 && anyHands(inp) && !input.activeSlots().length)) { input.stopCalibration(); beginCountdown(); }
+    } else if (mode === 'countdown') {
+      const n = 3 - Math.floor(modeT / 0.9);
+      showCountdown(n > 0 ? String(n) : 'Go!');
+      if (n > 0 && Math.floor((modeT - dt) / 0.9) !== Math.floor(modeT / 0.9)) sfx.play('countdown');
+      if (modeT > 3 * 0.9 + 0.5) { hidePrompt(); sfx.play('go'); setMode('run'); }
+      world.render(round.sims, 0);
+    } else if (mode === 'run') {
+      const events = round.update(dt, slots.map((s) => inp[s]));
+      events.forEach((evs, i) => evs.forEach((e) => {
+        if (e.type === 'collect') sfx.play(e.golden ? 'golden' : 'pickup');
+        else if (e.type === 'jump') sfx.play('jump');
+        else if (e.type === 'crash') { sfx.play('bump'); world.burst(i, round.sims[i].runner.x, 0); }
+      }));
+      updateHud(round.sims, slots.map((s) => labels[s]));
+      world.render(round.sims, dt);
+      if (round.over) { overAt += dt; if (overAt > 1.6) { finishRound(); } }
+    } else if (mode === 'results') {
+      showResults(resultData, modeT > 2 ? maxHands(inp) : null);
+      world.render(round.sims, dt);
+      if (modeT > 2 && anyHands(inp)) { hidePrompt(); beginCalibration(); }
     }
-    debug.draw(view, gestureView());
-  });
-}
+  }
 
-// Press R to start/stop recording raw landmarks; stopping downloads a fixture for tests.
-function createRecorder() {
-  let frames = null;
-  addEventListener('keydown', (e) => {
-    if (e.key !== 'r' && e.key !== 'R') return;
-    if (!frames) { frames = []; console.log('recording...'); return; }
-    const blob = new Blob([JSON.stringify({ frames })], { type: 'application/json' });
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `landmarks-${Date.now()}.json` });
-    a.click(); frames = null; console.log('recording saved');
-  });
-  return { frame(poses, tMs) { if (frames) frames.push({ t: tMs, poses: poses.map((lm) => lm.map((p) => [+p.x.toFixed(4), +p.y.toFixed(4), +(p.visibility ?? 1).toFixed(2)])) }); } };
+  function finishRound() {
+    const res = round.results();
+    resultData = res.map((r, i) => ({ label: labels[slots[i]], score: r.score, presents: r.presents, distance: r.distance, best: submitScore('solo', r.score) }));
+    sfx.play('results');
+    setMode('results');
+  }
+
+  requestAnimationFrame(frame);
 }
 
 boot();

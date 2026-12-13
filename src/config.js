@@ -20,5 +20,17 @@ export const CONFIG = {
     flapUp: 0.15, flapDown: 0.0, flapMaxSec: 0.8,   // wrists vs shoulders, in torso lengths
     minLandmarkVisibility: 0.4,
   },
+  game: {
+    laneWidth: 2.2,
+    startSpeed: 8, maxSpeed: 15, rampDistance: 700,   // m/s, m/s, meters to reach ~max
+    warmupSec: 5,                                      // invincible and obstacle-free
+    spawnAhead: 75, cleanupBehind: 10, firstChunkDist: 14, chunkGap: 12,
+    jumpSec: 0.7, jumpHeight: 1.5, laneSnapPerSec: 14,
+    hitRule: 'end',                                    // 'end' | 'stumble' | 'hearts'
+    stumbleSec: 1.5, stumbleSlow: 0.6, hearts: 3,
+    assist: { speedMul: 0.8 },
+    scoring: { present: 1, golden: 10, pointsPerMeter: 0.1 },
+    obstacles: { reindeer: { depth: 1.4 }, log: { depth: 1.0 }, garland: { depth: 0.8 } },
+  },
   camera: { width: 1280, height: 720, frameRate: 30 },
 };

@@ -14,16 +14,29 @@
   </script>
   <style>
     html, body { margin: 0; height: 100%; background: #0b1b3a; color: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
-    #stage { position: fixed; inset: 0; }
+    #game { position: fixed; inset: 0; width: 100%; height: 100%; display: none; z-index: 1; }
+    body.playing #game { display: block; }
+    #stage { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+    #hud { position: fixed; inset: 0; z-index: 3; pointer-events: none; display: none; text-shadow: 0 2px 6px rgba(0,40,90,.7); }
+    body.playing #hud { display: block; }
+    .hud-p { position: absolute; top: 14px; text-align: center; font-weight: 800; }
+    .hud-p .big { font-size: 3rem; line-height: 1; } .hud-p .sub { font-size: 1.4rem; opacity: .95; }
+    .hud-p.dead { opacity: .55; }
+    #prompt .count { font-size: 14rem; font-weight: 900; }
+    #prompt .center.clear { background: none; }
+    #prompt .cards { display: flex; gap: 1.2rem; margin: 1rem 0; }
+    #prompt .card { background: rgba(255,255,255,.16); border-radius: 24px; padding: 1rem 2rem; min-width: 190px; }
+    #prompt .card .score { font-size: 4rem; font-weight: 900; } #prompt .best { color: #ffd34d; font-weight: 800; }
     #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: .55; }
+    body.playing #video { inset: auto 12px 12px auto; width: 280px; height: 158px; opacity: 1; border-radius: 12px; border: 3px solid rgba(255,255,255,.8); }
     #debug { position: absolute; inset: 0; width: 100%; height: 100%; }
-    #screen { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; background: rgba(11,27,58,.94); padding: 24px; }
+    #screen { z-index: 10; position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; background: rgba(11,27,58,.94); padding: 24px; }
     #screen.show { display: flex; }
     #screen h1 { font-size: 3rem; margin: 0 0 .5rem; }
     #screen p { font-size: 1.5rem; max-width: 34ch; margin: .25rem 0 1.25rem; }
     #screen .icon { font-size: 6rem; }
     button { font-size: 1.4rem; padding: .7rem 1.6rem; border-radius: 999px; border: 0; background: #ffd34d; color: #3a2400; cursor: pointer; }
-    #prompt { position: fixed; inset: 0; display: none; pointer-events: none; text-shadow: 0 2px 6px #000; }
+    #prompt { z-index: 4; position: fixed; inset: 0; display: none; pointer-events: none; text-shadow: 0 2px 6px #000; }
     #prompt.show { display: block; }
     #prompt .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: rgba(11,27,58,.55); }
     #prompt .split { position: absolute; inset: 0; display: flex; background: rgba(11,27,58,.35); }
@@ -31,14 +44,16 @@
     #prompt .half:last-child { border-right: 0; }
     #prompt .big { font-size: 6rem; } #prompt h1 { font-size: 3.4rem; margin: 0; } #prompt h2 { font-size: 2.4rem; margin: 0 0 .5rem; }
     #prompt p { font-size: 1.6rem; margin: .4rem 0; } #prompt .small { font-size: 1rem; opacity: .7; }
-    #hint { position: fixed; left: 12px; bottom: 10px; font-size: .9rem; opacity: .75; }
+    #hint { z-index: 5; position: fixed; left: 12px; bottom: 10px; font-size: .9rem; opacity: .75; }
   </style>
 </head>
 <body>
+  <canvas id="game"></canvas>
   <div id="stage">
     <video id="video" playsinline muted></video>
     <canvas id="debug"></canvas>
   </div>
+  <div id="hud"></div>
   <div id="prompt"></div>
   <div id="screen"></div>
   <div id="hint">D: debug overlay · R: record landmarks · keyboard P1 A/D/W/S, P2 arrows, Space = hands up</div>

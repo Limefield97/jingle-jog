@@ -14,13 +14,13 @@ export function createDebug(canvas, video) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   addEventListener('resize', resize); resize();
-  addEventListener('keydown', (e) => { if (e.key === 'd' || e.key === 'D') { visible = !visible; if (!visible) ctx.clearRect(0, 0, innerWidth, innerHeight); } });
+  addEventListener('keydown', (e) => { if (e.key === 'd' || e.key === 'D') visible = !visible; });
 
-  // Map normalized camera coords to screen, matching object-fit: cover and the CSS mirror.
-  function mapper() {
+  // Map normalized camera coords into the video element's on-screen box (object-fit: cover, mirrored).
+  function mapper(r) {
     const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
-    const s = Math.max(innerWidth / vw, innerHeight / vh);
-    const ox = (innerWidth - vw * s) / 2, oy = (innerHeight - vh * s) / 2;
+    const s = Math.max(r.width / vw, r.height / vh);
+    const ox = r.left + (r.width - vw * s) / 2, oy = r.top + (r.height - vh * s) / 2;
     return (x, y) => [ox + (1 - x) * vw * s, oy + y * vh * s];
   }
 
@@ -41,34 +41,43 @@ export function createDebug(canvas, video) {
 
   return {
     setDelegate(d) { stats.delegate = d; },
+    setVisible(v) { visible = v; },
     draw(players, gestures = []) {
       stats.frames++;
       const now = performance.now();
       if (now - stats.t0 >= 1000) { stats.fps = Math.round(stats.frames * 1000 / (now - stats.t0)); stats.frames = 0; stats.t0 = now; }
-      if (!visible) return;
+      const rect = video.getBoundingClientRect();
+      const corner = rect.width < innerWidth * 0.9;
       ctx.clearRect(0, 0, innerWidth, innerHeight);
+      if (!corner && !visible) return;
+      const map = mapper(rect);
+      ctx.save();
+      if (corner) { ctx.beginPath(); ctx.rect(rect.left, rect.top, rect.width, rect.height); ctx.clip(); }
+      const cx = rect.left + rect.width / 2;
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.setLineDash([8, 8]); ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(innerWidth / 2, 0); ctx.lineTo(innerWidth / 2, innerHeight); ctx.stroke(); ctx.setLineDash([]);
-      const map = mapper();
+      ctx.beginPath(); ctx.moveTo(cx, rect.top); ctx.lineTo(cx, rect.bottom); ctx.stroke(); ctx.setLineDash([]);
+      const k = corner ? 0.35 : 1;
       for (const p of players) {
         if (!p.present || !p.landmarks) continue;
         const c = COLORS[p.slot];
         ctx.globalAlpha = p.live ? 1 : 0.4;
-        ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 4;
+        ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 4 * Math.max(k, 0.6);
         const lm = p.landmarks;
         for (const [a, b] of BONES) {
           const [x1, y1] = map(lm[a].x, lm[a].y), [x2, y2] = map(lm[b].x, lm[b].y);
           ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
         }
         for (const i of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) {
-          const [x, y] = map(lm[i].x, lm[i].y); ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill();
+          const [x, y] = map(lm[i].x, lm[i].y); ctx.beginPath(); ctx.arc(x, y, 5 * Math.max(k, 0.5), 0, 7); ctx.fill();
         }
         const [hx, hy] = map(1 - p.hip.x, p.hip.y);
-        ctx.font = 'bold 40px system-ui'; ctx.textAlign = 'center';
-        ctx.fillText(p.id, hx, hy - 20);
+        ctx.font = `bold ${Math.round(40 * Math.max(k, 0.45))}px system-ui`; ctx.textAlign = 'center';
+        ctx.fillText(p.id, hx, hy - 20 * k);
         ctx.globalAlpha = 1;
       }
+      if (corner && !visible) { ctx.restore(); return; }
       drawZones(map, players, gestures);
+      ctx.restore(); ctx.save();
       ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(10, 10, 330, 190);
       ctx.fillStyle = '#fff'; ctx.font = '16px ui-monospace, monospace'; ctx.textAlign = 'left';
       ctx.fillText(`pose fps: ${stats.fps}  (${stats.delegate})`, 20, 34);
@@ -81,6 +90,7 @@ export function createDebug(canvas, video) {
           ctx.fillText(flags, 20, 92 + i * 70);
         }
       });
+      ctx.restore();
     },
   };
 }
