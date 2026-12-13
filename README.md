@@ -25,3 +25,5 @@ npm test
 - Phase 1: camera, 2-person pose tracking, player slots, debug overlay. Done.
 - Phase 2: calibration (3 s), lane, jump, duck, hands-up, flap, keyboard fallback, zone lines in debug overlay. Done. In the app: raise both hands (or Space) to calibrate; C recalibrates; R records landmarks to a JSON fixture.
 - Phase 3: one-player runner. Three.js world, 12 track patterns, presents, reindeer / logs / garlands, 5 s warm-up, one hit ends the run, results with personal best. Placeholder art; hooks in `docs/ART-HOOKS.md`.
+- Phase 4: two players side by side, co-op (team sack goal, Team Gift, Snow Angel rescue) and versus (winner by score, awards), kid helper toggle, hover-to-select menus. Done.
+

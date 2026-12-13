@@ -99,3 +99,81 @@ test('hitRule hearts and stumble keep the run alive', () => {
     assert.equal(sim.state, 'running', rule);
   }
 });
+
+test('kid assist: slower, smaller hitbox, bigger pickup reach', () => {
+  const sim = createPlayerSim({ seed: 1, assist: true });
+  assert.ok(Math.abs(sim.speed - G.startSpeed * G.assist.speedMul) < 1e-9);
+  const run = { x: 0, y: 0, ducking: false };
+  const log = [{ id: 1, type: 'log', lane: 0, dist: 10.7, taken: false }];
+  assert.equal(checkCollisions(run, log, 10, G, false).hits.length, 1);
+  assert.equal(checkCollisions(run, log, 10, G, true).hits.length, 0);
+  const pr = [{ id: 2, type: 'present', lane: 0, dist: 11.1, taken: false }];
+  assert.equal(checkCollisions(run, pr, 10, G, false).collected.length, 0);
+  assert.equal(checkCollisions(run, pr, 10, G, true).collected.length, 1);
+});
+
+test('co-op: team goal scales with players and assist', () => {
+  const a = createRound({ players: [{}, {}], mode: 'coop' });
+  const b = createRound({ players: [{ assist: true }, {}], mode: 'coop' });
+  assert.equal(a.goal, CONFIG.coop.goalPerPlayer * 2);
+  assert.ok(b.goal < a.goal);
+});
+
+test('co-op: team gift counts only if both collect it close together', () => {
+  const round = createRound({ players: [{}, {}], mode: 'coop', seed: 4 });
+  const ev = (i) => ({ sims: [[], []].map((_, k) => (k === i ? [{ type: 'gift', entity: { gid: 1 } }] : [])), round: [] });
+  // Drive the pairing logic through update by stubbing sim.update.
+  const stub = (list) => { round.sims.forEach((s, k) => { s.update = () => list[k] || []; }); };
+  stub({ 0: [{ type: 'gift', entity: { gid: 1 } }], 1: [{ type: 'gift', entity: { gid: 1 } }] });
+  let r = round.update(0.016, [{}, {}]);
+  assert.ok(r.round.some((e) => e.type === 'team-gift'));
+  assert.equal(round.giftBonus, CONFIG.coop.giftValue);
+  // Only one collects: nothing.
+  stub({ 0: [{ type: 'gift', entity: { gid: 2 } }] });
+  r = round.update(0.016, [{}, {}]);
+  assert.ok(!r.round.some((e) => e.type === 'team-gift'));
+  // Partner collects far too late: no bonus.
+  round.sims[1].time += 5; stub({ 1: [{ type: 'gift', entity: { gid: 2 } }] });
+  r = round.update(0.016, [{}, {}]);
+  assert.ok(!r.round.some((e) => e.type === 'team-gift'));
+});
+
+test('co-op: sack full fires once, play continues', () => {
+  const round = createRound({ players: [{}, {}], mode: 'coop' });
+  round.sims[0].presents = round.goal;
+  let all = [];
+  for (let i = 0; i < 3; i++) all = all.concat(round.update(0.016, [{}, {}]).round);
+  assert.equal(all.filter((e) => e.type === 'sack-full').length, 1);
+  assert.equal(round.over, false);
+  assert.equal(round.sackBonus, CONFIG.coop.sackBonus);
+});
+
+test('co-op: snow angel revives a crashed partner, who is safe for a moment', () => {
+  const round = createRound({ players: [{}, {}], mode: 'coop', seed: 2 });
+  const [a, b] = round.sims;
+  b.state = 'crashed'; b.runner.crash();
+  const stub = () => { a.update = () => [{ type: 'angel', entity: {} }]; };
+  stub();
+  const r = round.update(0.016, [{}, {}]);
+  assert.ok(r.round.some((e) => e.type === 'revive'));
+  assert.equal(b.state, 'running');
+  assert.ok(b.invincibleUntil > b.time);
+});
+
+test('versus: winner is highest score, not last standing; everyone gets an award', () => {
+  const round = createRound({ players: [{}, {}], mode: 'versus', seed: 3 });
+  const [a, b] = round.sims;
+  a.points = 100; a.state = 'crashed'; a.runner.crash(); a.runner.jumps = 9; a.presents = 20;
+  b.points = 10; b.dist = 400; b.state = 'crashed'; b.runner.crash(); b.stats.dodged = 12;
+  const res = round.results();
+  assert.deepEqual(res.winners, [0]);
+  assert.ok(res.awards.every((x) => x.length > 0));
+  assert.ok(res.awards[1].includes('Best dodger'));
+});
+
+test('both players get the same track seed', () => {
+  const round = createRound({ players: [{}, {}], mode: 'versus', seed: 7 });
+  const [a, b] = round.sims;
+  a.update(0.5, { lane: 0 }); b.update(0.5, { lane: 0 });
+  assert.deepEqual(a.entities.map((e) => [e.type, e.lane, e.dist]), b.entities.map((e) => [e.type, e.lane, e.dist]));
+});

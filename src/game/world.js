@@ -40,6 +40,9 @@ export function createWorld(canvas, themeId = DEFAULT_THEME) {
   const shadowGeo = new THREE.CircleGeometry(0.5, 16);
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x1a2a44, transparent: true, opacity: 0.25, depthWrite: false });
   const bursts = [];
+  const linkGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(1, 0, 0)]);
+  const link = new THREE.Line(linkGeo, new THREE.LineDashedMaterial({ color: 0xffd34d, dashSize: 0.25, gapSize: 0.18 }));
+  link.visible = false; link.frustumCulled = false; scene.add(link);
   let tracks = [];
 
   function resize() {
@@ -89,7 +92,17 @@ export function createWorld(canvas, themeId = DEFAULT_THEME) {
     }
   }
 
-  function render(sims, dt) {
+  function confetti() { for (let k = 0; k < tracks.length; k++) for (let j = 0; j < 4; j++) burst(k, (Math.random() - 0.5) * 5, 0.5); }
+
+  // opts.link: draw a dotted link between the two runners while they share a lane.
+  function render(sims, dt, opts = {}) {
+    link.visible = false;
+    if (opts.link && tracks.length === 2 && sims.length === 2 && sims.every((s) => s.state === 'running') && sims[0].runner.lane === sims[1].runner.lane) {
+      const a = tracks[0].avatar.object.position, b = tracks[1].avatar.object.position;
+      const p = link.geometry.attributes.position;
+      p.setXYZ(0, tracks[0].x + a.x, a.y + 1.1, 0); p.setXYZ(1, tracks[1].x + b.x, b.y + 1.1, 0); p.needsUpdate = true;
+      link.computeLineDistances(); link.visible = true;
+    }
     for (let i = 0; i < sims.length; i++) {
       const sim = sims[i], t = tracks[i]; if (!t) continue;
       const r = sim.runner;
@@ -109,7 +122,7 @@ export function createWorld(canvas, themeId = DEFAULT_THEME) {
         seen.add(e.id);
         let m = t.meshes.get(e.id);
         if (!m) { m = createProp(e.type); t.meshes.set(e.id, m); t.group.add(m); }
-        m.position.set(e.lane * G.laneWidth, m.userData.spin ? (e.air ? 2.1 : 0.7) : 0, z);
+        m.position.set(e.lane * G.laneWidth, m.userData.spin ? (e.air ? 2.1 : (m.userData.height ?? 0.7)) : 0, z);
         if (m.userData.spin) m.rotation.y += dt * 2.5;
       }
       for (const [id, m] of t.meshes) if (!seen.has(id)) { t.group.remove(m); t.meshes.delete(id); }
@@ -129,5 +142,5 @@ export function createWorld(canvas, themeId = DEFAULT_THEME) {
     renderer.render(scene, camera);
   }
 
-  return { build, render, burst, resize, get trackCount() { return tracks.length; } };
+  return { build, render, burst, confetti, resize, get trackCount() { return tracks.length; } };
 }

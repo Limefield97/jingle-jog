@@ -13,7 +13,7 @@ export function createInput({ video, tracker, debug }) {
   const keyboard = createKeyboard();
   const slots = [0, 1].map(() => ({
     meas: createMeasurer(), cal: createCalibrator(), hands: createHandsUp(), det: null, calibration: null,
-    present: false, live: false, g: null, jumpAt: -9, flapAt: -9, handsProgress: 0,
+    present: false, live: false, cursor: null, g: null, jumpAt: -9, flapAt: -9, handsProgress: 0,
     latch: { jump: false, flap: false, handsUp: false },
   }));
   let calibrating = false;
@@ -29,6 +29,12 @@ export function createInput({ video, tracker, debug }) {
       const s = slots[i];
       s.present = p.present; s.live = p.live;
       const m = p.live ? s.meas.measure(p.landmarks, t) : null;
+      // Hand cursor for menus: the higher wrist, in mirrored normalized camera coords.
+      s.cursor = null;
+      if (p.live) {
+        const w = [p.landmarks[15], p.landmarks[16]].filter((q) => (q.visibility ?? 1) > 0.4).sort((a, b) => a.y - b.y)[0];
+        if (w) s.cursor = { x: 1 - w.x, y: w.y };
+      }
       if (!p.present) { s.meas.reset(); s.det = null; s.g = null; s.calibration = null; pending[i] = null; }
       const hu = s.hands.update(m, t);
       s.handsProgress = hu.progress;
@@ -86,6 +92,7 @@ export function createInput({ video, tracker, debug }) {
           handsUp: kb[i].handsUp || s.latch.handsUp,
           handsProgress: s.handsProgress,
           present: s.present,
+          cursor: s.cursor,
         };
         s.latch.jump = s.latch.flap = s.latch.handsUp = false;
         return out;

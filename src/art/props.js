@@ -1,6 +1,6 @@
 // PLACEHOLDER props built from primitives. Swap the bodies of these functions for real models.
 // Contract: createProp(type) returns a THREE.Object3D whose origin is at ground level, centered
-// in its lane, facing the camera (+z). Types: present, golden, reindeer, log, garland, tree.
+// in its lane, facing the camera (+z). Types: present, golden, gift (Team Gift), angel (Snow Angel), reindeer, log, garland, tree.
 import * as THREE from 'three';
 
 const mat = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
@@ -40,6 +40,22 @@ export function createProp(type) {
       g.add(mesh(new THREE.BoxGeometry(2.0, 0.35, 0.35), M.snowGreen, 0, 1.35, 0));
       for (const x of [-0.6, 0, 0.6]) g.add(mesh(new THREE.SphereGeometry(0.12, 8, 8), x === 0 ? M.red : M.gold, x, 1.1, 0.1));
       for (const x of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.15, 1.7, 0.15), M.dark, x, 0.85, 0));
+      break;
+    }
+    case 'gift': {
+      g.add(mesh(new THREE.BoxGeometry(1.0, 1.0, 1.0), mat(0x9b4dff, { emissive: 0x2a0a55 }), 0, 0, 0));
+      g.add(mesh(new THREE.BoxGeometry(1.06, 0.2, 1.06), M.ribbon, 0, 0, 0));
+      g.add(mesh(new THREE.BoxGeometry(0.2, 1.06, 1.06), M.ribbon, 0, 0, 0));
+      g.add(mesh(new THREE.SphereGeometry(0.22, 8, 8), M.ribbon, 0, 0.62, 0));
+      g.userData.spin = true; g.userData.height = 1.1;
+      break;
+    }
+    case 'angel': {
+      const glow = mat(0xffffff, { emissive: 0x9ad8ff });
+      g.add(mesh(new THREE.SphereGeometry(0.35, 12, 10), glow, 0, 0, 0));
+      const ring = mesh(new THREE.TorusGeometry(0.28, 0.05, 6, 16), M.gold, 0, 0.5, 0); ring.rotation.x = Math.PI / 2; g.add(ring);
+      for (const sx of [-1, 1]) { const w = mesh(new THREE.BoxGeometry(0.7, 0.08, 0.4), glow, sx * 0.55, 0.05, 0); w.rotation.z = sx * 0.4; g.add(w); }
+      g.userData.spin = true; g.userData.height = 1.3;
       break;
     }
     case 'tree': {

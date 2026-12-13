@@ -1,8 +1,9 @@
 // Simple DOM overlays. Big icons and few words so a 6-year-old can follow.
 const root = () => document.getElementById('prompt');
 
-export function showPrompt(html) { const r = root(); r.innerHTML = html; r.classList.add('show'); }
-export function hidePrompt() { root().classList.remove('show'); }
+let lastHtml = '';
+export function showPrompt(html) { const r = root(); if (html !== lastHtml) { r.innerHTML = html; lastHtml = html; } r.classList.add('show'); }
+export function hidePrompt() { root().classList.remove('show'); lastHtml = ''; }
 
 const ring = (p, label, color) => {
   const r = 54, c = 2 * Math.PI * r;
@@ -31,11 +32,29 @@ export function showCountdown(text) {
   showPrompt(`<div class="center clear"><div class="count">${text}</div></div>`);
 }
 
-// results: [{label, score, presents, distance, best}], again: hands-up progress 0..1 or null while locked.
-export function showResults(results, againProgress) {
-  const card = (r) => `<div class="card"><h2>${r.label}</h2><div class="score">${r.score}</div>
-    <p>🎁 ${r.presents} presents</p><p>📏 ${r.distance} m</p>${r.best ? '<p class="best">New best! ⭐</p>' : ''}</div>`;
-  showPrompt(`<div class="center"><h1>Nice run!</h1><div class="cards">${results.map(card).join('')}</div>
-    ${againProgress === null ? '' : `<p>Raise both hands: <b>Again!</b></p>${ring(againProgress, '🙌', '#ffd34d')}`}
-    <p class="small">Keyboard: Space</p></div>`);
+const btn = (id, html, on) => `<button class="hb${on ? ' sel' : ''}" data-hover="${id}"><span class="fill"></span><span class="lbl">${html}</span></button>`;
+
+// state: {players:[slot...], mode, assist:[bool,bool], kbOnly, handsProgress}
+export function showSetup(st) {
+  const two = st.players.length === 2;
+  const modeRow = two ? `<div class="row">${btn('mode:coop', '🤝 Co-op', st.mode === 'coop')}${btn('mode:versus', '⚔️ Versus', st.mode === 'versus')}</div>` : '<p>Solo run</p>';
+  const assistRow = `<div class="row">${st.players.map((s) => btn(`assist:${s}`, `❄️ P${s + 1} helper ${st.assist[s] ? 'ON' : 'off'}`, st.assist[s])).join('')}</div>`;
+  showPrompt(`<div class="center"><h1>${two ? 'Pick your game' : 'Ready?'}</h1>${modeRow}${assistRow}
+    <p>Raise both hands to start</p>${ring(st.handsProgress, '🙌', '#ffd34d')}
+    <p class="small">${st.kbOnly ? 'Keyboard: 1 co-op, 2 versus, 3/4 helper, arrow key adds P2, Space starts' : 'Hold a hand over a button to pick it'}</p></div>`);
+}
+
+// data: {mode, players:[{label, score, presents, distance, best, winner, awards}], team:{score, presents, goal, sackFull, gifts, best}}
+export function showResults(data, againProgress) {
+  const card = (r) => `<div class="card${r.winner ? ' win' : ''}"><h2>${r.winner ? '👑 ' : ''}${r.label}</h2><div class="score">${r.score}</div>
+    <p>🎁 ${r.presents} presents</p><p>📏 ${r.distance} m</p>${r.awards ? `<p class="award">${r.awards.join('<br>')}</p>` : ''}${r.best ? '<p class="best">New best! ⭐</p>' : ''}</div>`;
+  let head = 'Nice run!';
+  let team = '';
+  if (data.mode === 'coop') {
+    head = data.team.sackFull ? 'Sack full! 🎅' : 'Nice teamwork!';
+    team = `<p class="team">Team: ${data.team.presents} / ${data.team.goal} presents · ${data.team.score} points${data.team.gifts ? ` · ${data.team.gifts} team gifts` : ''}${data.team.best ? ' · <span class="best">New best! ⭐</span>' : ''}</p>`;
+  } else if (data.mode === 'versus') head = data.players.filter((p) => p.winner).map((p) => p.label).join(' & ') + ' wins!';
+  showPrompt(`<div class="center"><h1>${head}</h1>${team}<div class="cards">${data.players.map(card).join('')}</div>
+    <div class="row">${againProgress === null ? '' : btn('again', '🙌 Again!')}${againProgress === null ? '' : btn('setup', '⚙️ Change')}</div>
+    ${againProgress === null ? '' : `${ring(againProgress, '🙌', '#ffd34d')}`}<p class="small">Keyboard: Space = again</p></div>`);
 }

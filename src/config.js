@@ -30,7 +30,14 @@ export const CONFIG = {
     stumbleSec: 1.5, stumbleSlow: 0.6, hearts: 3,
     assist: { speedMul: 0.8 },
     scoring: { present: 1, golden: 10, pointsPerMeter: 0.1 },
+    assistHitScale: 0.7, assistPickupScale: 1.4,        // kid assist: smaller obstacle hitbox, bigger pickup reach
     obstacles: { reindeer: { depth: 1.4 }, log: { depth: 1.0 }, garland: { depth: 0.8 } },
   },
+  coop: {
+    goalPerPlayer: 60, sackBonus: 50,
+    firstGiftSec: 12, giftEvery: 20, giftLeadSec: 4.5, giftValue: 10, giftWindow: 1.0,
+    angelEvery: 20, reviveInvincibleSec: 2.5,
+  },
+  hover: { holdSec: 1.5 },
   camera: { width: 1280, height: 720, frameRate: 30 },
 };
