@@ -49,8 +49,19 @@ export function createDebug(canvas, video) {
       const rect = video.getBoundingClientRect();
       const corner = rect.width < innerWidth * 0.9;
       ctx.clearRect(0, 0, innerWidth, innerHeight);
-      if (!corner && !visible) return;
       const map = mapper(rect);
+      // 1P zone lines: three lanes by thirds of the frame, current lane tinted.
+      if (gestures[0] && gestures[0].solo) {
+        const [x1] = map(1 - 1 / 3, 0), [x2] = map(1 - 2 / 3, 0), lane = gestures[0].lane;
+        const edges = [rect.left, x1, x2, rect.right].sort((a, b) => a - b);
+        ctx.save();
+        if (corner) { ctx.beginPath(); ctx.rect(rect.left, rect.top, rect.width, rect.height); ctx.clip(); }
+        ctx.fillStyle = 'rgba(255,211,77,.22)'; ctx.fillRect(edges[lane + 1], rect.top, edges[lane + 2] - edges[lane + 1], rect.height);
+        ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]);
+        for (const x of [x1, x2]) { ctx.beginPath(); ctx.moveTo(x, rect.top); ctx.lineTo(x, rect.bottom); ctx.stroke(); }
+        ctx.restore();
+      }
+      if (!corner && !visible) return;
       ctx.save();
       if (corner) { ctx.beginPath(); ctx.rect(rect.left, rect.top, rect.width, rect.height); ctx.clip(); }
       const cx = rect.left + rect.width / 2;

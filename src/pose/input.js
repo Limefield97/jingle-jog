@@ -2,13 +2,16 @@
 // Pose runs at camera rate; the game reads the latest state each render frame via consume(),
 // and one-shot events (jump, flap, hands up) are latched until consumed so none are lost.
 import { onVideoFrames } from './tracker.js';
-import { createPlayers } from './players.js';
+import { createPlayers, hipMid, isGoodPose } from './players.js';
+import { createSoloDetector } from './solo.js';
 import { createMeasurer, createCalibrator, createDetector, createHandsUp } from './gestures.js';
 import { createKeyboard } from './keyboard.js';
 
 const KB_HOLD_MS = 4000;   // keyboard keeps control of a slot this long after the last key
 
-export function createInput({ video, tracker, debug }) {
+export function createInput({ video, tracker, debug, solo = false }) {
+  const soloDet = createSoloDetector();
+  let soloSeen = -9;
   const players = createPlayers();
   const keyboard = createKeyboard();
   const slots = [0, 1].map(() => ({
@@ -24,6 +27,7 @@ export function createInput({ video, tracker, debug }) {
   function onFrame(nowMs) {
     const t = nowMs / 1000; tSec = t;
     const poses = tracker.detect(video, nowMs);
+    if (solo) return onSoloFrame(poses, t);
     view = players.update(poses, t);
     view.forEach((p, i) => {
       const s = slots[i];
@@ -54,6 +58,32 @@ export function createInput({ video, tracker, debug }) {
     if (debug) debug.draw(view, gestureView());
   }
 
+  // 1P: pick the biggest person in frame; the whole frame is their play area.
+  function onSoloFrame(poses, t) {
+    const s = slots[0], other = slots[1];
+    const good = poses.filter((lm) => isGoodPose(lm)).sort((a, b) => Math.abs(b[11].x - b[12].x) - Math.abs(a[11].x - a[12].x));
+    const lm = good[0] || null;
+    if (lm) soloSeen = t;
+    s.present = t - soloSeen < 0.5; s.live = !!lm; other.present = false;
+    if (!s.present) { s.meas.reset(); s.g = null; s.cursor = null; }
+    let m = null;
+    if (lm) {
+      m = s.meas.measure(lm, t);
+      const w = [lm[15], lm[16]].filter((q) => (q.visibility ?? 1) > 0.4).sort((a, b) => a.y - b.y)[0];
+      s.cursor = w ? { x: 1 - w.x, y: w.y } : null;
+    }
+    const hu = s.hands.update(m, t); s.handsProgress = hu.progress; if (hu.fire) s.latch.handsUp = true;
+    if (m) {
+      const g = soloDet.update(m, t); s.g = g; s.det = soloDet;
+      if (g.jump) { s.latch.jump = true; s.jumpAt = t; }
+    }
+    view = [
+      { slot: 'left', id: 'P1', present: s.present, live: !!lm, hip: lm ? hipMid(lm) : null, landmarks: lm },
+      { slot: 'right', id: 'P2', present: false, live: false, hip: null, landmarks: null },
+    ];
+    if (debug) debug.draw(view, gestureView());
+  }
+
   const gestureView = () => slots.map((s) => s.g && { ...s.g, cal: s.calibration, jumpFlash: tSec - s.jumpAt < 0.4, flapFlash: tSec - s.flapAt < 0.4 });
 
   if (tracker) onVideoFrames(video, onFrame);
@@ -61,6 +91,7 @@ export function createInput({ video, tracker, debug }) {
   return {
     hasPose: !!tracker,
     startCalibration() {
+      if (solo) return;
       calibrating = true; pending = [null, null];
       slots.forEach((s) => { s.cal.reset(); s.det = null; s.calibration = null; });
     },
@@ -69,11 +100,13 @@ export function createInput({ video, tracker, debug }) {
     calibrationProgress() { return pending.map((p, i) => (slots[i].det ? 1 : p)); },
     // Calibration finishes when every person in frame is done (needs at least one).
     calibrationDone() {
+      if (solo) return slots[0].present;
       const present = slots.filter((s) => s.present);
       return present.length > 0 && present.every((s) => s.det);
     },
     // Which slots take part: people in frame, or whoever has used the keyboard.
     activeSlots() {
+      if (solo) return [0];
       const now = performance.now();
       return [0, 1].filter((i) => slots[i].present || now - keyboard.lastAt(i) < 60000);
     },

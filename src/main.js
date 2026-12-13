@@ -13,6 +13,7 @@ import { sfx } from './audio/sfx.js';
 
 const video = document.getElementById('video');
 const screen = document.getElementById('screen');
+const twoPlayer = new URLSearchParams(location.search).has('2p');   // default is 1 player
 const kbOnly = new URLSearchParams(location.search).has('kb');   // ?kb=1 plays without a camera
 
 const MESSAGES = {
@@ -45,7 +46,7 @@ async function boot() {
 
   const debug = tracker ? createDebug(document.getElementById('debug'), video) : null;
   if (debug) debug.setDelegate(tracker.delegate);
-  const input = createInput({ video, tracker, debug });
+  const input = createInput({ video, tracker, debug, solo: !twoPlayer });
   const world = createWorld(document.getElementById('game'));
   const labels = ['P1', 'P2'];
   const settings = { mode: 'coop', assist: [false, false] };
