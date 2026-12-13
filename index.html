@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jingle Jog</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/vision_bundle.mjs"
+    }
+  }
+  </script>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b1b3a; color: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
+    #stage { position: fixed; inset: 0; }
+    #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: .55; }
+    #debug { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #screen { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; background: rgba(11,27,58,.94); padding: 24px; }
+    #screen.show { display: flex; }
+    #screen h1 { font-size: 3rem; margin: 0 0 .5rem; }
+    #screen p { font-size: 1.5rem; max-width: 34ch; margin: .25rem 0 1.25rem; }
+    #screen .icon { font-size: 6rem; }
+    button { font-size: 1.4rem; padding: .7rem 1.6rem; border-radius: 999px; border: 0; background: #ffd34d; color: #3a2400; cursor: pointer; }
+    #hint { position: fixed; left: 12px; bottom: 10px; font-size: .9rem; opacity: .75; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <video id="video" playsinline muted></video>
+    <canvas id="debug"></canvas>
+  </div>
+  <div id="screen"></div>
+  <div id="hint">D: debug overlay</div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "jingle-jog",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Holiday endless runner controlled by whole-body webcam motion.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" }
+}
