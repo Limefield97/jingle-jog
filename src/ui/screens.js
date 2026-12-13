@@ -48,7 +48,7 @@ export function showSetup(st) {
   }).join('');
   showPrompt(`<div class="center"><h1>${two ? 'Pick your game' : 'Ready?'}</h1>${modeRow}<div class="row">${cards}</div>
     <p>Raise both hands to start</p>${ring(st.handsProgress, '🙌', '#ff8fc2')}
-    <p class="small">${st.kbOnly ? 'Keyboard: 1 co-op, 2 versus, 3/4 helper, arrow key adds P2, Space starts' : 'Hold a hand over a button to pick it'}</p></div>`);
+    <p class="small">${st.kbOnly ? 'Keyboard: A/D lanes, W jump, S duck, 3 helper, Space starts' : 'Hold a hand over a button to pick it'}</p></div>`);
 }
 
 // data: {mode, players:[{label, score, presents, distance, best, winner, awards}], team:{score, presents, goal, sackFull, gifts, best}}
