@@ -95,18 +95,23 @@ async function boot() {
 
   const cursorPoints = (inp) => inp.map((i) => (i.cursor ? screenFromCamera(video, i.cursor) : null));
 
+  const gtext = document.getElementById('gtext'), jumpAt = [-1e9, -1e9];
   let last = performance.now();
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min((now - last) / 1000, 0.05); last = now; modeT += dt;
     const inp = input.consume();
+    // Big readout of what the camera sees, so controls can be checked at a glance.
+    inp.forEach((x, i) => { if (x.jump) jumpAt[i] = now; });
+    gtext.textContent = (mode === 'run' || mode === 'countdown' || mode === 'setup') ? inp.map((x, i) => x.present
+      ? `P${i + 1}  ${['◀ LEFT', '● MIDDLE', 'RIGHT ▶'][x.lane + 1]}${x.ducking ? '  ⬇ DUCK' : ''}${now - jumpAt[i] < 500 ? '  ⬆ JUMP' : ''}` : '').filter(Boolean).join('\n') : '';
     if (mode === 'setup' || mode === 'results') hover.update(cursorPoints(inp), dt); else hover.hide();
 
     if (mode === 'ready') {
       showReady(maxHands(inp));
       if (anyHands(inp)) beginCalibration();
     } else if (mode === 'calibrating') {
-      showCalibration(input.calibrationProgress());
+      showCalibration(input.calibrationProgress(), modeT > 6);
       if (input.calibrationDone() || (modeT > 1 && anyHands(inp) && !input.activeSlots().length)) { input.stopCalibration(); afterCalibration(); }
     } else if (mode === 'setup') {
       const players = activeSlots();

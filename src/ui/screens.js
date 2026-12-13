@@ -21,10 +21,10 @@ export function showReady(handsProgress) {
 }
 
 // progress per slot: number 0..1, or null when nobody is in that half.
-export function showCalibration(progress) {
+export function showCalibration(progress, slow = false) {
   const half = (p, name, color) => `<div class="half">${p === null
     ? '<div class="big">👋</div><p>Step into the frame</p>'
-    : `<h2>${name}</h2>${ring(p, p >= 1 ? '✔' : '🧍', color)}<p>Stand still, arms down</p>`}</div>`;
+    : `<h2>${name}</h2>${ring(p, p >= 1 ? '✔' : '🧍', color)}<p>${slow ? 'Step back so your whole body shows' : 'Stand still, arms down'}</p>`}</div>`;
   showPrompt(`<div class="split">${half(progress[0], 'P1', '#5ee1ff')}${half(progress[1], 'P2', '#ff8ad6')}</div>`);
 }
 

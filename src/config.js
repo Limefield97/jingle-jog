@@ -4,7 +4,7 @@ export const CONFIG = {
     modelUrl: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
     wasmUrl: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm',
     numPoses: 2,
-    minVisibility: 0.5,        // shoulders and hips must beat this to count as a person
+    minVisibility: 0.35,        // shoulders and hips must beat this to count as a person
     presentGraceSec: 0.5,      // a slot stays "present" this long after the last good pose
     stickyDistance: 0.2,       // single pose this close to a known slot keeps that slot
   },
@@ -12,10 +12,10 @@ export const CONFIG = {
   calibration: { durationSec: 3, minSamples: 20 },
   gestures: {
     // All distances are in the player's own units: shoulder widths (x) or torso lengths (y).
-    laneEnter: 0.9, laneExit: 0.5,       // shoulder widths from neutral hip x
-    jumpRise: 0.18, jumpShoulderRise: 0.09, jumpVelocityRise: 0.10, jumpWindowSec: 0.25,
-    jumpMaxLateral: 0.6, jumpCooldownSec: 0.4,
-    duckHip: 0.25, duckShoulder: 0.3, duckMinSec: 0.4,
+    laneEnter: 0.45, laneExit: 0.2,       // shoulder widths from neutral hip x
+    jumpRise: 0.08, jumpShoulderRise: 0.04, jumpVelocityRise: 0.05, jumpWindowSec: 0.3,
+    jumpMaxLateral: 1.0, jumpCooldownSec: 0.4,
+    duckHip: 0.12, duckShoulder: 0.15, duckMinSec: 0.4,
     handsUpHoldSec: 0.8,
     flapUp: 0.15, flapDown: 0.0, flapMaxSec: 0.8,   // wrists vs shoulders, in torso lengths
     minLandmarkVisibility: 0.4,
