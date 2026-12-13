@@ -2,7 +2,7 @@
 import { CONFIG } from '../config.js';
 import { createRunner } from './runner.js';
 import { createSpawner, mulberry32 } from './track.js';
-import { checkCollisions, OBSTACLES } from './collisions.js';
+import { checkCollisions, OBSTACLES, POWERS } from './collisions.js';
 
 export function speedAt(dist, cfg = CONFIG.game) {
   return cfg.startSpeed + (cfg.maxSpeed - cfg.startSpeed) * (1 - Math.exp(-3 * dist / cfg.rampDistance));
@@ -10,7 +10,7 @@ export function speedAt(dist, cfg = CONFIG.game) {
 
 // Hit rule switch: 'end' (default), 'stumble', 'hearts'. Returns an event.
 export function applyHit(sim, cfg = CONFIG.game) {
-  if (sim.shield > 0) { sim.shield = 0; return { type: 'shield-break' }; }
+  if (sim.power && sim.power.type === 'shield') { sim.power = null; sim.invincibleUntil = sim.time + 0.8; return { type: 'shield-break' }; }
   if (cfg.hitRule === 'stumble') { sim.runner.stumbleT = cfg.stumbleSec; sim.invincibleUntil = sim.time + cfg.stumbleSec; return { type: 'stumble' }; }
   if (cfg.hitRule === 'hearts') {
     sim.hearts -= 1; sim.invincibleUntil = sim.time + cfg.stumbleSec; sim.runner.stumbleT = cfg.stumbleSec;
@@ -22,18 +22,29 @@ export function applyHit(sim, cfg = CONFIG.game) {
 
 export function createPlayerSim({ seed = 1, assist = false, cfg = CONFIG.game } = {}) {
   const spawner = createSpawner(mulberry32(seed), cfg);
-  let extra = 0;
+  const P = cfg.power || CONFIG.power;
+  const prng = mulberry32(seed + 5);
+  let extra = 0, nextPowerDist = P.firstDist;
+  const pickPower = () => {
+    let r = prng() * Object.values(P.weights).reduce((a, w) => a + w, 0);
+    for (const [k, w] of Object.entries(P.weights)) { r -= w; if (r <= 0) return k; }
+    return 'shield';
+  };
   const sim = {
-    runner: createRunner(cfg), entities: [], dist: 0, time: 0, presents: 0, points: 0,
-    state: 'running', assist, speedMul: assist ? cfg.assist.speedMul : 1, shield: 0, hearts: cfg.hearts, invincibleUntil: cfg.warmupSec,
+    runner: createRunner(cfg), entities: [], dist: 0, time: 0, presents: 0, points: 0, stars: 0,
+    state: 'running', assist, speedMul: assist ? cfg.assist.speedMul : 1, power: null, sleigh: null, hearts: cfg.hearts, invincibleUntil: cfg.warmupSec,
     stats: { golden: 0, dodged: 0 },
     get speed() { return speedAt(sim.dist, cfg) * sim.speedMul * (sim.runner.stumbleT > 0 ? cfg.stumbleSlow : 1); },
     get score() { return Math.round(sim.points + sim.dist * cfg.scoring.pointsPerMeter); },
-    // Put a special entity (team gift, snow angel) on this track.
+    // Put a special entity (team gift, snow angel, power-up) on this track.
     spawn(type, lane, dist, extraProps = {}) { sim.entities.push({ id: `x${++extra}`, type, lane, dist, air: false, taken: false, ...extraProps }); },
     // True when no obstacle sits in this lane near `dist`.
     laneFree(lane, dist, margin = 5) {
       return !sim.entities.some((e) => OBSTACLES.has(e.type) && e.lane === lane && Math.abs(e.dist - dist) < margin);
+    },
+    givePower(type) {
+      if (type === 'sleigh') { sim.power = null; sim.runner.jumpT = -1; sim.sleigh = { phase: 'fly', t: P.sleighSec, alt: 0.6, vy: 3, spawnDist: sim.dist + 25, k: 0 }; return; }
+      sim.power = { type, left: type === 'shield' ? P.shieldSec : P.sec };
     },
     // Bring a crashed runner back with a short invincible spell and a cleared path.
     revive(invincibleSec) {
@@ -49,21 +60,36 @@ export function createPlayerSim({ seed = 1, assist = false, cfg = CONFIG.game } 
       if (sim.state !== 'running') { sim.runner.update(dt); return events; }
       sim.time += dt;
       sim.dist += sim.speed * dt;
-      sim.runner.update(dt, input);
-      if (input && input.jump && sim.runner.jumpT === 0) events.push({ type: 'jump' });
+      const S = sim.sleigh;
+      sim.runner.update(dt, S ? { lane: input && input.lane } : input);
+      if (!S && input && input.jump && sim.runner.jumpT === 0) events.push({ type: 'jump' });
       spawner.fill(sim.entities, sim.dist);
-      const { hits, collected } = checkCollisions(sim.runner, sim.entities, sim.dist, cfg, sim.assist);
-      for (const e of collected) {
-        e.taken = true;
-        if (e.type === 'gift' || e.type === 'angel') { events.push({ type: e.type, entity: e }); continue; }
-        const gold = e.type === 'golden';
-        sim.presents += 1; if (gold) sim.stats.golden++;
-        sim.points += gold ? cfg.scoring.golden : cfg.scoring.present;
-        events.push({ type: 'collect', entity: e, golden: gold });
+      if (sim.power) { sim.power.left -= dt; if (sim.power.left <= 0) sim.power = null; }
+      // Power-ups appear every so often, in a free lane.
+      if (!S && sim.dist >= nextPowerDist) {
+        const type = pickPower(), d = sim.dist + 60, lane = [0, -1, 1].find((l) => sim.laneFree(l, d, 4));
+        if (lane !== undefined) { sim.spawn(type, lane, d); nextPowerDist = sim.dist + P.gapMin + prng() * P.gapRand; } else nextPowerDist = sim.dist + 5;
       }
-      if (hits.length && sim.time >= sim.invincibleUntil) {
-        for (const e of hits) e.dead = true;
-        events.push(applyHit(sim, cfg));
+      if (S) {
+        sleighStep(S, dt, input, events);
+      } else {
+        const magnet = !!(sim.power && sim.power.type === 'magnet');
+        if (magnet) for (const e of sim.entities) if ((e.type === 'present' || e.type === 'golden') && !e.taken && e.dist > sim.dist - 1 && e.dist < sim.dist + P.magnetRange) e.lane = sim.runner.lane;
+        const { hits, collected } = checkCollisions(sim.runner, sim.entities, sim.dist, cfg, sim.assist, magnet);
+        const mult = sim.power && sim.power.type === 'double' ? 2 : 1;
+        for (const e of collected) {
+          e.taken = true;
+          if (e.type === 'gift' || e.type === 'angel') { events.push({ type: e.type, entity: e }); continue; }
+          if (POWERS.has(e.type)) { sim.givePower(e.type); events.push({ type: 'power', power: e.type, entity: e }); continue; }
+          const gold = e.type === 'golden';
+          sim.presents += mult; if (gold) sim.stats.golden++;
+          sim.points += (gold ? cfg.scoring.golden : cfg.scoring.present) * mult;
+          events.push({ type: 'collect', entity: e, golden: gold });
+        }
+        if (hits.length && sim.time >= sim.invincibleUntil) {
+          for (const e of hits) e.dead = true;
+          events.push(applyHit(sim, cfg));
+        }
       }
       for (const e of sim.entities) {
         if (!e.counted && !e.dead && OBSTACLES.has(e.type) && e.dist < sim.dist - 1) { e.counted = true; sim.stats.dodged++; }
@@ -73,6 +99,41 @@ export function createPlayerSim({ seed = 1, assist = false, cfg = CONFIG.game } 
       return events;
     },
   };
+
+  // Sleigh ride: fly over the track, flap to climb, collect stars, then land gently.
+  function sleighStep(S, dt, input, events) {
+    const r = sim.runner;
+    if (S.phase === 'fly') {
+      S.t -= dt;
+      S.vy -= P.sleighGravity * dt;
+      if (input && input.flap) S.vy = Math.min(S.vy + P.flapImpulse, 6);
+      S.vy = Math.max(S.vy, -2.5);
+      S.alt = Math.min(Math.max(S.alt + S.vy * dt, P.minAlt), P.maxAlt);
+      if (S.alt >= P.maxAlt && S.vy > 0) S.vy = 0;
+      while (S.spawnDist < sim.dist + 40) {
+        const k = S.k++;
+        sim.spawn('star', [-1, -1, 0, 1, 1, 0][k % 6], S.spawnDist, { alt: 2.4 + 1.4 * Math.sin(k * 0.55) });
+        S.spawnDist += P.starEvery;
+      }
+      if (S.t <= 0) { S.phase = 'land'; sim.invincibleUntil = sim.time + 3; }
+    } else {
+      S.alt = Math.max(S.alt - P.landSpeed * dt, 0);
+      if (S.alt <= 0) {
+        sim.sleigh = null; r.y = 0; sim.invincibleUntil = sim.time + 1;
+        for (const e of sim.entities) if (OBSTACLES.has(e.type) && e.dist < sim.dist + 14) e.dead = true;
+        events.push({ type: 'sleigh-end' });
+      }
+    }
+    r.y = S.alt;
+    if (S.phase === 'fly') {
+      for (const e of sim.entities) {
+        if (e.type !== 'star' || e.taken) continue;
+        if (Math.abs(e.dist - sim.dist) < 1.2 && Math.abs(e.lane * cfg.laneWidth - r.x) < cfg.laneWidth * 0.45 && Math.abs(e.alt - S.alt) < 1.5) {
+          e.taken = true; sim.stars++; sim.presents++; sim.points += P.starPoints; events.push({ type: 'star', entity: e });
+        }
+      }
+    }
+  }
   return sim;
 }
 

@@ -21,7 +21,7 @@ export const CONFIG = {
     minLandmarkVisibility: 0.4,
   },
   game: {
-    laneWidth: 2.2,
+    laneWidth: 2.4,
     startSpeed: 8, maxSpeed: 15, rampDistance: 700,   // m/s, m/s, meters to reach ~max
     warmupSec: 5,                                      // invincible and obstacle-free
     spawnAhead: 75, cleanupBehind: 10, firstChunkDist: 14, chunkGap: 12,
@@ -32,6 +32,13 @@ export const CONFIG = {
     scoring: { present: 1, golden: 10, pointsPerMeter: 0.1 },
     assistHitScale: 0.7, assistPickupScale: 1.4,        // kid assist: smaller obstacle hitbox, bigger pickup reach
     obstacles: { reindeer: { depth: 1.4 }, log: { depth: 1.0 }, garland: { depth: 0.8 } },
+  },
+  power: {
+    sec: 8, shieldSec: 14, magnetRange: 9,
+    firstDist: 140, gapMin: 140, gapRand: 110,
+    weights: { shield: 0.35, magnet: 0.25, double: 0.25, sleigh: 0.15 },
+    sleighSec: 8, sleighGravity: 6, flapImpulse: 5, maxAlt: 4.2, minAlt: 0.4, landSpeed: 2.5,
+    starEvery: 6, starPoints: 5,
   },
   coop: {
     goalPerPlayer: 60, sackBonus: 50,

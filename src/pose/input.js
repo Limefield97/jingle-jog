@@ -76,6 +76,7 @@ export function createInput({ video, tracker, debug, solo = false }) {
     if (m) {
       const g = soloDet.update(m, t); s.g = g; s.det = soloDet;
       if (g.jump) { s.latch.jump = true; s.jumpAt = t; }
+      if (g.flap) { s.latch.flap = true; s.flapAt = t; }
     }
     view = [
       { slot: 'left', id: 'P1', present: s.present, live: !!lm, hip: lm ? hipMid(lm) : null, landmarks: lm },

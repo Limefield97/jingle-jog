@@ -34,13 +34,20 @@ export function showCountdown(text) {
 
 const btn = (id, html, on) => `<button class="hb${on ? ' sel' : ''}" data-hover="${id}"><span class="fill"></span><span class="lbl">${html}</span></button>`;
 
-// state: {players:[slot...], mode, assist:[bool,bool], kbOnly, handsProgress}
+const EMOJI = { elf: '🧝', snowman: '⛄', penguin: '🐧', gingerbread: '🍪', polarbear: '🐻‍❄️', yeti: '🐾' };
+
+// state: {players:[slot...], mode, assist:[bool,bool], avatars:[{avatar,color}], list: AVATAR_LIST, kbOnly, handsProgress}
 export function showSetup(st) {
   const two = st.players.length === 2;
-  const modeRow = two ? `<div class="row">${btn('mode:coop', '🤝 Co-op', st.mode === 'coop')}${btn('mode:versus', '⚔️ Versus', st.mode === 'versus')}</div>` : '<p>Solo run</p>';
-  const assistRow = `<div class="row">${st.players.map((s) => btn(`assist:${s}`, `❄️ P${s + 1} helper ${st.assist[s] ? 'ON' : 'off'}`, st.assist[s])).join('')}</div>`;
-  showPrompt(`<div class="center"><h1>${two ? 'Pick your game' : 'Ready?'}</h1>${modeRow}${assistRow}
-    <p>Raise both hands to start</p>${ring(st.handsProgress, '🙌', '#ffd34d')}
+  const modeRow = two ? `<div class="row">${btn('mode:coop', '🤝 Co-op', st.mode === 'coop')}${btn('mode:versus', '⚔️ Versus', st.mode === 'versus')}</div>` : '';
+  const cards = st.players.map((s) => {
+    const cur = st.avatars[s], def = st.list.find((a) => a.id === cur.avatar);
+    return `<div class="pcard"><h2>${two ? `P${s + 1}` : 'Pick your buddy'}</h2><div class="row wrap">${st.list.map((a) =>
+      btn(`avatar:${s}:${a.id}`, `${EMOJI[a.id] || '🎁'}<small>${a.name}</small>`, a.id === cur.avatar)).join('')}</div>
+      <div class="row">${btn(`color:${s}`, `<span class="dot" style="background:${def.colors[cur.color]}"></span> Color`)}${btn(`assist:${s}`, `❄️ Helper ${st.assist[s] ? 'ON' : 'off'}`, st.assist[s])}</div></div>`;
+  }).join('');
+  showPrompt(`<div class="center"><h1>${two ? 'Pick your game' : 'Ready?'}</h1>${modeRow}<div class="row">${cards}</div>
+    <p>Raise both hands to start</p>${ring(st.handsProgress, '🙌', '#ff8fc2')}
     <p class="small">${st.kbOnly ? 'Keyboard: 1 co-op, 2 versus, 3/4 helper, arrow key adds P2, Space starts' : 'Hold a hand over a button to pick it'}</p></div>`);
 }
 

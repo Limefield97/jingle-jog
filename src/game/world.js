@@ -1,49 +1,42 @@
-// Three.js scene: one track per player side by side, sharing a camera and horizon.
+// Three.js scene: one track per player side by side, sharing a camera, tiles and horizon.
 // The sim owns distance; here we convert it to z (the world scrolls toward the camera).
+// Art and props come from assets/ (see assets/README.md).
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { THEMES, DEFAULT_THEME } from '../art/themes.js';
-import { createProp } from '../art/props.js';
-import { createAvatar } from '../art/avatars.js';
+import { ART, AVATAR_LIST } from '../../assets/manifest.js';
 
 const G = CONFIG.game;
-const TRACK_W = G.laneWidth * 3 + 0.8;
-const TILE = 6, TRACK_LEN = 130;
+const TILES = 5;
+const hashId = (id) => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+const PICK = { shield: 'powerCocoa', magnet: 'powerMagnet', double: 'powerJingle', sleigh: 'powerSleigh', angel: 'powerAngel', star: 'star' };
+const JUMP_PROPS = ['log', 'snowdrift', 'toytrain'], DUCK_PROPS = ['garland', 'candyarch', 'lowbranch'];
 
-function groundTexture(theme) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-  const x = c.getContext('2d');
-  x.fillStyle = theme.ground; x.fillRect(0, 0, 256, 256);
-  x.fillStyle = theme.line;
-  for (const f of [1 / 3, 2 / 3]) { const px = f * 256; for (let y = 0; y < 256; y += 64) x.fillRect(px - 3, y + 8, 6, 36); }
-  x.fillRect(0, 0, 256, 3);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, TRACK_LEN / TILE);
-  t.anisotropy = 4;
-  return t;
+function makeProp(e) {
+  const n = hashId(e.id);
+  switch (e.type) {
+    case 'present': return ART.createProp('present', { variant: n % 6 });
+    case 'golden': return ART.createProp('present', { golden: true });
+    case 'gift': { const p = ART.createProp('present', { golden: true }); p.object.scale.setScalar(1.7); return p; }
+    case 'log': return ART.createProp(JUMP_PROPS[n % 3]);
+    case 'garland': return ART.createProp(DUCK_PROPS[n % 3]);
+    case 'reindeer': return ART.createProp('reindeer');
+    default: return ART.createProp(PICK[e.type] || 'present');
+  }
 }
 
-export function createWorld(canvas, themeId = DEFAULT_THEME) {
-  const theme = THEMES[themeId];
+export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(theme.sky);
-  scene.fog = new THREE.Fog(theme.fog, 30, 95);
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x9bb8d8, 1.9));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(-4, 10, 6); scene.add(sun);
+  const theme = ART.createTheme('northpole');
+  theme.apply(scene);
 
-  const groundTex = groundTexture(theme);
-  const groundMat = new THREE.MeshLambertMaterial({ map: groundTex });
-  const snowMat = new THREE.MeshLambertMaterial({ color: theme.side });
-  const shadowGeo = new THREE.CircleGeometry(0.5, 16);
-  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x1a2a44, transparent: true, opacity: 0.25, depthWrite: false });
-  const bursts = [];
   const linkGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(1, 0, 0)]);
-  const link = new THREE.Line(linkGeo, new THREE.LineDashedMaterial({ color: 0xffd34d, dashSize: 0.25, gapSize: 0.18 }));
+  const link = new THREE.Line(linkGeo, new THREE.LineDashedMaterial({ color: 0xffb3d9, dashSize: 0.25, gapSize: 0.18 }));
   link.visible = false; link.frustumCulled = false; scene.add(link);
-  let tracks = [];
+
+  let tracks = [], tiles = [];
 
   function resize() {
     const w = innerWidth, h = innerHeight;
@@ -51,96 +44,95 @@ export function createWorld(canvas, themeId = DEFAULT_THEME) {
   }
   addEventListener('resize', resize); resize();
 
-  function build(n) {
-    tracks.forEach((t) => scene.remove(t.group));
-    tracks = [];
-    const xs = n === 1 ? [0] : [-(TRACK_W / 2 + 0.6), TRACK_W / 2 + 0.6];
-    xs.forEach((ox, i) => {
-      const group = new THREE.Group(); group.position.x = ox; scene.add(group);
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_W, TRACK_LEN), groundMat);
-      ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, 12 - TRACK_LEN / 2); group.add(ground);
-      // Snow banks along both edges.
-      for (const sx of [-1, 1]) {
-        const bank = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, TRACK_LEN), snowMat);
-        bank.position.set(sx * (TRACK_W / 2 + 0.25), 0.2, 12 - TRACK_LEN / 2); group.add(bank);
-      }
-      // Scrolling trees on the outer sides only.
-      const trees = [];
-      const sides = n === 1 ? [-1, 1] : [i === 0 ? -1 : 1];
-      for (const sx of sides) for (let k = 0; k < 9; k++) {
-        const tr = createProp('tree'); tr.userData.k = k; tr.userData.sx = sx;
-        tr.position.x = sx * (TRACK_W / 2 + 2.2 + (k % 2) * 1.2); tr.scale.setScalar(0.9 + (k % 3) * 0.2);
-        group.add(tr); trees.push(tr);
-      }
-      const avatar = createAvatar(i === 0 ? 'elf' : 'snowman', { color: i === 0 ? 0x3a8dde : 0xe0559f });
-      group.add(avatar.object);
-      const shadow = new THREE.Mesh(shadowGeo, shadowMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; group.add(shadow);
-      const bank = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), snowMat); bank.visible = false; group.add(bank);
-      tracks.push({ group, avatar, shadow, bank, trees, meshes: new Map(), x: ox });
+  // styles: [{avatar: id, color: 0..3}] per player
+  function build(n, styles = []) {
+    tracks.forEach((t) => scene.remove(t.group)); tiles.forEach((t) => scene.remove(t));
+    tracks = []; tiles = [];
+    const centers = n === 1 ? [0] : [-4.4, 4.4];
+    for (let i = 0; i < TILES; i++) { const t = theme.createTile(i, { trackCenters: centers }); scene.add(t); tiles.push(t); }
+    centers.forEach((cx, i) => {
+      const group = new THREE.Group(); group.position.x = cx; scene.add(group);
+      const st = styles[i] || { avatar: AVATAR_LIST[i % AVATAR_LIST.length].id, color: i };
+      const avatar = ART.createAvatar(st.avatar, { colorIndex: st.color, scarf: ['candy', 'green'][i % 2] });
+      avatar.object.rotation.y = 0; group.add(avatar.object);
+      tracks.push({ group, avatar, anim: '', meshes: new Map(), fx: [], bank: null, sleigh: null, cx });
     });
-    // Camera framing.
-    if (n === 1) { camera.position.set(0, 5.6, 9.5); camera.lookAt(0, 0.8, -10); }
+    if (n === 1) { camera.position.set(0, 5.4, 9.5); camera.lookAt(0, 0.9, -10); }
     else { camera.position.set(0, 7.6, 13.5); camera.lookAt(0, 0.6, -10); }
   }
 
-  function burst(ti, x, y) {
+  // Little effects: 'sparkle' | 'puff' | 'burst' | 'confetti'
+  function fx(ti, kind, x = 0, y = 1, z = 0) {
     const t = tracks[ti]; if (!t) return;
-    for (let i = 0; i < 8; i++) {
-      const p = createProp(i % 3 === 0 ? 'golden' : 'present'); p.scale.setScalar(0.6);
-      p.position.set(x, y + 1, 0); t.group.add(p);
-      bursts.push({ obj: p, group: t.group, vx: (Math.random() - 0.5) * 6, vy: 4 + Math.random() * 4, vz: -2 + Math.random() * 6, life: 1.2 });
-    }
+    const e = kind === 'sparkle' ? ART.createSparkle() : kind === 'puff' ? ART.createSnowPuff() : kind === 'burst' ? ART.createPresentBurst() : ART.createConfetti();
+    e.object.position.set(x, y, z); t.group.add(e.object); t.fx.push(e);
   }
+  function confetti() { tracks.forEach((_, i) => fx(i, 'confetti', 0, 2, 0)); }
 
-  function confetti() { for (let k = 0; k < tracks.length; k++) for (let j = 0; j < 4; j++) burst(k, (Math.random() - 0.5) * 5, 0.5); }
-
-  // opts.link: draw a dotted link between the two runners while they share a lane.
   function render(sims, dt, opts = {}) {
+    const lead = sims.find((s) => s.state === 'running') || sims[0];
+    const scrollSpeed = lead ? lead.speed : 8;
+    tiles.forEach((tile, k) => { /* positioned below */ });
+    if (lead) {
+      const L = theme.tileLength, base = Math.floor(lead.dist / L);
+      for (let n = base - 1; n < base - 1 + TILES; n++) {
+        const tile = tiles[((n % TILES) + TILES) % TILES];
+        tile.position.z = lead.dist - n * L;
+      }
+    }
+    theme.update(dt, scrollSpeed, camera);
+
     link.visible = false;
-    if (opts.link && tracks.length === 2 && sims.length === 2 && sims.every((s) => s.state === 'running') && sims[0].runner.lane === sims[1].runner.lane) {
+    if (opts.link && tracks.length === 2 && sims.length === 2 && sims.every((s) => s.state === 'running' && !s.sleigh) && sims[0].runner.lane === sims[1].runner.lane) {
       const a = tracks[0].avatar.object.position, b = tracks[1].avatar.object.position;
       const p = link.geometry.attributes.position;
-      p.setXYZ(0, tracks[0].x + a.x, a.y + 1.1, 0); p.setXYZ(1, tracks[1].x + b.x, b.y + 1.1, 0); p.needsUpdate = true;
+      p.setXYZ(0, tracks[0].cx + a.x, a.y + 1.1, 0); p.setXYZ(1, tracks[1].cx + b.x, b.y + 1.1, 0); p.needsUpdate = true;
       link.computeLineDistances(); link.visible = true;
     }
+
     for (let i = 0; i < sims.length; i++) {
       const sim = sims[i], t = tracks[i]; if (!t) continue;
-      const r = sim.runner;
-      groundTex.offset.y = sim.dist / TILE;
-      // Trees loop along the track.
-      const span = 9 * 12;
-      for (const tr of t.trees) {
-        const z = 12 - ((((tr.userData.k * 12 - sim.dist) % span) + span) % span) * (TRACK_LEN / span);
-        tr.position.z = z;
-      }
+      const r = sim.runner, flying = !!sim.sleigh, down = sim.state === 'crashed';
       // Entities.
       const seen = new Set();
       for (const e of sim.entities) {
-        if (e.taken || e.dead) continue;
+        if (e.taken || e.dead || down) continue;
         const z = -(e.dist - sim.dist);
         if (z < -G.spawnAhead - 5 || z > 12) continue;
         seen.add(e.id);
         let m = t.meshes.get(e.id);
-        if (!m) { m = createProp(e.type); t.meshes.set(e.id, m); t.group.add(m); }
-        m.position.set(e.lane * G.laneWidth, m.userData.spin ? (e.air ? 2.1 : (m.userData.height ?? 0.7)) : 0, z);
-        if (m.userData.spin) m.rotation.y += dt * 2.5;
+        if (!m) { m = makeProp(e); t.meshes.set(e.id, m); t.group.add(m.object); m.object.position.x = e.lane * G.laneWidth; }
+        const tx = e.lane * G.laneWidth;
+        m.object.position.x += (tx - m.object.position.x) * Math.min(1, dt * 12 + (dt === 0 ? 1 : 0));
+        m.object.position.z = z;
+        m.object.position.y = e.type === 'star' ? e.alt + 0.8 : e.air ? 1.4 : 0;
+        m.object.visible = flying ? e.type === 'star' : true;
+        if (m.update) m.update(dt);
       }
-      for (const [id, m] of t.meshes) if (!seen.has(id)) { t.group.remove(m); t.meshes.delete(id); }
+      for (const [id, m] of t.meshes) if (!seen.has(id)) { t.group.remove(m.object); t.meshes.delete(id); }
+
+      // Sleigh.
+      if (flying && !t.sleigh) { t.sleigh = ART.createSleigh(); t.group.add(t.sleigh.object); }
+      if (!flying && t.sleigh) { t.group.remove(t.sleigh.object); t.sleigh = null; }
       // Runner.
-      t.avatar.object.position.set(r.x, r.y, 0);
-      t.avatar.update({ speed: sim.speed, y: r.y, ducking: r.ducking, crashed: r.crashed, crashT: r.crashT, stumble: r.stumbleT > 0, cheer: sim.state === 'crashed' && r.crashT > 1 }, dt);
-      t.shadow.position.set(r.x, 0.02, 0);
-      t.shadow.scale.setScalar(Math.max(0.4, 1.2 - r.y * 0.4));
-      t.bank.visible = r.crashed; if (r.crashed) { t.bank.position.set(r.x, -0.1, 0.2); t.bank.scale.setScalar(Math.min(r.crashT * 3, 1)); }
-      t.avatar.object.visible = true;
-    }
-    for (let i = bursts.length - 1; i >= 0; i--) {
-      const b = bursts[i]; b.life -= dt; b.vy -= 12 * dt;
-      b.obj.position.x += b.vx * dt; b.obj.position.y += b.vy * dt; b.obj.position.z += b.vz * dt; b.obj.rotation.y += dt * 6;
-      if (b.life <= 0 || b.obj.position.y < 0) { b.group.remove(b.obj); bursts.splice(i, 1); }
+      const av = t.avatar, obj = av.object;
+      if (t.sleigh) {
+        t.sleigh.object.position.set(r.x, r.y, 0); t.sleigh.update(dt);
+        obj.position.set(r.x + t.sleigh.seat.x, r.y + t.sleigh.seat.y, t.sleigh.seat.z);
+      } else obj.position.set(r.x, r.y, 0);
+      const anim = down ? 'crash' : flying ? 'cheer' : r.y > 0.05 ? 'jump' : r.ducking ? 'duck' : 'run';
+      if (anim !== t.anim) { av.setAnim(anim); t.anim = anim; }
+      av.update(dt, sim.speed / G.startSpeed);
+      av.setShield(!!(sim.power && sim.power.type === 'shield'));
+      // Gentle crash: soft snowbank, puff of snow, little presents tumbling out.
+      if (down && !t.bank) {
+        t.bank = ART.createProp('snowbank'); t.bank.object.position.set(r.x, 0, 0.2); t.group.add(t.bank.object);
+        fx(i, 'puff', r.x, 0.6, 0); fx(i, 'burst', r.x, 0.8, 0);
+      } else if (!down && t.bank) { t.group.remove(t.bank.object); t.bank = null; }
+      for (let k = t.fx.length - 1; k >= 0; k--) { const e = t.fx[k]; e.update(dt); if (e.done) { t.group.remove(e.object); t.fx.splice(k, 1); } }
     }
     renderer.render(scene, camera);
   }
 
-  return { build, render, burst, confetti, resize, get trackCount() { return tracks.length; } };
+  return { build, render, fx, confetti, resize, get trackCount() { return tracks.length; } };
 }

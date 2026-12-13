@@ -29,3 +29,6 @@ npm test
 
 
 Play online: https://limefield97.github.io/jingle-jog/
+- Phase 5: real avatars, props, theme and synthesized sound from `assets/`, avatar and color pick, pastel UI.
+- Phase 6: power-ups (cocoa shield, magnet, double jingle) and the sleigh ride (flap your arms to climb, catch stars). Phase 7 (extra tracks, unlocks) waits until the family has played it.
+

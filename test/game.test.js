@@ -177,3 +177,40 @@ test('both players get the same track seed', () => {
   a.update(0.5, { lane: 0 }); b.update(0.5, { lane: 0 });
   assert.deepEqual(a.entities.map((e) => [e.type, e.lane, e.dist]), b.entities.map((e) => [e.type, e.lane, e.dist]));
 });
+
+test('power-ups: shield absorbs one hit, double doubles presents, magnet pulls presents', () => {
+  const cfg = { ...G, warmupSec: 0 };
+  const sim = createPlayerSim({ seed: 1, cfg });
+  sim.givePower('shield');
+  sim.entities.push({ id: 'o', type: 'log', lane: 0, dist: 0.4, taken: false });
+  const ev = sim.update(1 / 60, { lane: 0 });
+  assert.ok(ev.some((e) => e.type === 'shield-break'));
+  assert.equal(sim.state, 'running');
+  assert.equal(sim.power, null);
+  const d = createPlayerSim({ seed: 1, cfg }); d.givePower('double');
+  d.entities.push({ id: 'p', type: 'present', lane: 0, dist: 0.2, taken: false });
+  d.update(1 / 60, { lane: 0 });
+  assert.equal(d.presents, 2);
+  const m = createPlayerSim({ seed: 1, cfg }); m.givePower('magnet');
+  m.entities.push({ id: 'q', type: 'present', lane: 1, dist: 3, taken: false });
+  m.update(1 / 60, { lane: 0 });
+  assert.equal(m.entities.find((e) => e.id === 'q').lane, 0);
+});
+
+test('sleigh: obstacles ignored, flap climbs, stars score, lands gently and safely', () => {
+  const cfg = { ...G, warmupSec: 0 };
+  const sim = createPlayerSim({ seed: 2, cfg });
+  sim.givePower('sleigh');
+  sim.entities.push({ id: 'o', type: 'reindeer', lane: 0, dist: 3, taken: false });
+  let alt0 = null, climbed = false, ended = false;
+  for (let i = 0; i < 60 * 14 && !ended; i++) {
+    const ev = sim.update(1 / 60, { lane: 0, flap: i % 20 === 0 && i < 100 });
+    if (i === 5) alt0 = sim.sleigh.alt;
+    if (i === 60 && sim.sleigh.alt > alt0) climbed = true;
+    if (ev.some((e) => e.type === 'sleigh-end')) ended = true;
+    assert.equal(sim.state, 'running');
+  }
+  assert.ok(climbed && ended);
+  assert.equal(sim.sleigh, null);
+  assert.ok(sim.invincibleUntil > sim.time);
+});
