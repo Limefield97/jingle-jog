@@ -96,7 +96,9 @@ export function createHandsUp(holdSec = CONFIG.gestures.handsUpHoldSec) {
 }
 
 // ---- Gesture detection ----
-export function createDetector(cal, cfg = CONFIG.gestures) {
+// zoneSlot (0 left half, 1 right half): lanes are three wide zones across that half of the frame.
+// Without it, lanes are measured from the calibrated neutral position.
+export function createDetector(cal, cfg = CONFIG.gestures, zoneSlot = null) {
   let lane = 0;                   // -1, 0, 1
   let hist = [];                  // recent {t, hipX, hipY, shY}
   let lastJump = -Infinity;
@@ -115,7 +117,12 @@ export function createDetector(cal, cfg = CONFIG.gestures) {
       const shUp = (cal.shY - m.shY) / tl;
 
       // Lane: a position with hysteresis.
-      if (lane === 0) { if (relX < -cfg.laneEnter) lane = -1; else if (relX > cfg.laneEnter) lane = 1; }
+      if (zoneSlot !== null) {
+        const u = (m.hipX - zoneSlot * 0.5) / 0.5, h = 0.04;   // 0..1 across this player's half
+        if (lane === 0) { if (u < 1 / 3 - h) lane = -1; else if (u > 2 / 3 + h) lane = 1; }
+        else if (lane === -1) { if (u > 1 / 3 + h) lane = 0; }
+        else if (u < 2 / 3 - h) lane = 0;
+      } else if (lane === 0) { if (relX < -cfg.laneEnter) lane = -1; else if (relX > cfg.laneEnter) lane = 1; }
       else if (lane === -1) { if (relX > -cfg.laneExit) lane = 0; }
       else if (relX < cfg.laneExit) lane = 0;
 

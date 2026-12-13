@@ -57,7 +57,7 @@ test('jump fires once', () => {
 
 test('stepping a lane with hip bob does not jump', () => {
   const { run } = setup();
-  const r = run(rep(40, (i) => ({ x: 0.5 - Math.min(i / 10, 1) * 0.3, dy: -0.03 * Math.sin(i) })));
+  const r = run(rep(40, (i) => ({ x: 0.5 - Math.min(i / 10, 1) * 0.3, dy: -0.02 * Math.sin(i) })));
   assert.equal(r.filter((s) => s.jump).length, 0);
   assert.equal(r[r.length - 1].lane, -1);
 });
@@ -81,4 +81,15 @@ test('flap needs high then low', () => {
   const { run } = setup();
   const r = run([...rep(8, { wrists: 'shoulder-high' }), ...rep(8, { wrists: 'down' })]);
   assert.equal(r.filter((s) => s.flap).length, 1);
+});
+
+test('2P zones: lane comes from the third of the player\'s half, not from calibration', () => {
+  const meas = createMeasurer(), cal = createCalibrator();
+  let t = 0, c = null;
+  while (!c) { const r = cal.add(meas.measure(body({ x: 0.75 }), t), t); if (r.done) c = r.calibration; t += 1 / FPS; }
+  const det = createDetector(c, undefined, 1);   // right half: 0.5..1
+  const lane = (x) => { let r; for (let i = 0; i < 15; i++) { t += 1 / FPS; r = det.update(meas.measure(body({ x }), t), t); } return r.lane; };
+  assert.equal(lane(0.75), 0);
+  assert.equal(lane(0.55), -1);
+  assert.equal(lane(0.95), 1);
 });

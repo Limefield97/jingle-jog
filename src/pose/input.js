@@ -46,7 +46,7 @@ export function createInput({ video, tracker, debug, solo = true }) {
       if (calibrating) {
         const r = s.cal.add(p.present && hu.progress === 0 ? m : null, t);
         pending[i] = p.present ? r.progress : null;
-        if (r.done && !s.det) { s.calibration = r.calibration; s.det = createDetector(r.calibration); }
+        if (r.done && !s.det) { s.calibration = r.calibration; s.det = createDetector(r.calibration, undefined, i); }
       }
       if (s.det && m) {
         const g = s.det.update(m, t);
