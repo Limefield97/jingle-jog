@@ -5,7 +5,7 @@ import { CONFIG } from '../config.js';
 // Camera frame -> viewport, same cover mapping as the full-screen video. c.x is already mirrored.
 export function screenFromCamera(video, c) {
   const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
-  const s = Math.max(innerWidth / vw, innerHeight / vh);
+  const s = Math.min(innerWidth / vw, innerHeight / vh);
   const ox = (innerWidth - vw * s) / 2, oy = (innerHeight - vh * s) / 2;
   return { x: ox + c.x * vw * s, y: oy + c.y * vh * s };
 }

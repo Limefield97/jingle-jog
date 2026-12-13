@@ -46,5 +46,5 @@ export const CONFIG = {
     angelEvery: 20, reviveInvincibleSec: 2.5,
   },
   hover: { holdSec: 1.5 },
-  camera: { width: 1280, height: 720, frameRate: 30 },
+  camera: { width: 1920, height: 1080, aspectRatio: 16 / 9, frameRate: 30 },
 };

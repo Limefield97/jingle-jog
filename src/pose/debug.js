@@ -16,10 +16,10 @@ export function createDebug(canvas, video) {
   addEventListener('resize', resize); resize();
   addEventListener('keydown', (e) => { if (e.key === 'd' || e.key === 'D') visible = !visible; });
 
-  // Map normalized camera coords into the video element's on-screen box (object-fit: cover, mirrored).
+  // Map normalized camera coords into the video element's on-screen box (object-fit: contain, mirrored).
   function mapper(r) {
     const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
-    const s = Math.max(r.width / vw, r.height / vh);
+    const s = Math.min(r.width / vw, r.height / vh);
     const ox = r.left + (r.width - vw * s) / 2, oy = r.top + (r.height - vh * s) / 2;
     return (x, y) => [ox + (1 - x) * vw * s, oy + y * vh * s];
   }

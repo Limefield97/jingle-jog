@@ -17,10 +17,10 @@ export async function startCamera(video, deviceId) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     throw new CameraError('insecure', 'Camera needs http://localhost or https.');
   }
-  const { width, height, frameRate } = CONFIG.camera;
+  const { width, height, frameRate, aspectRatio } = CONFIG.camera;
   const constraints = {
     audio: false,
-    video: { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: frameRate }, ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'user' }) },
+    video: { width: { ideal: width }, height: { ideal: height }, aspectRatio: { ideal: aspectRatio }, frameRate: { ideal: frameRate }, ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'user' }) },
   };
   let stream;
   try {
@@ -28,9 +28,21 @@ export async function startCamera(video, deviceId) {
   } catch (e) {
     throw new CameraError(classifyError(e), e.message);
   }
+  // Widest view: if the camera has an optical or digital zoom control, set it to the minimum.
+  try {
+    const track = stream.getVideoTracks()[0];
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    if (caps.zoom && typeof caps.zoom.min === 'number') await track.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] });
+  } catch { /* camera has no zoom control */ }
   video.srcObject = stream;
   await video.play();
   return stream;
+}
+
+export function stopCamera(video) {
+  const st = video.srcObject;
+  if (st) st.getTracks().forEach((t) => t.stop());
+  video.srcObject = null;
 }
 
 export async function listCameras() {

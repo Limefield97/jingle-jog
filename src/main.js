@@ -1,4 +1,4 @@
-import { startCamera } from './pose/camera.js';
+import { startCamera, stopCamera, listCameras } from './pose/camera.js';
 import { createTracker } from './pose/tracker.js';
 import { createDebug } from './pose/debug.js';
 import { createInput } from './pose/input.js';
@@ -35,14 +35,32 @@ function showScreen(kind, retry) {
 }
 const hideScreen = () => screen.classList.remove('show');
 
+// Small camera picker for machines with more than one camera.
+async function setupCameraPicker() {
+  const sel = document.getElementById('camsel');
+  let cams = [];
+  try { cams = await listCameras(); } catch { return; }
+  if (cams.length < 2) return;
+  const current = video.srcObject && video.srcObject.getVideoTracks()[0].getSettings().deviceId;
+  sel.innerHTML = cams.map((c, i) => `<option value="${c.deviceId}"${c.deviceId === current ? ' selected' : ''}>📷 ${c.label || `Camera ${i + 1}`}</option>`).join('');
+  sel.classList.add('multi');
+  sel.onchange = async () => {
+    localStorage.setItem('jinglejog.camera', sel.value);
+    stopCamera(video);
+    try { await startCamera(video, sel.value); } catch (e) { showScreen(e.kind || 'unknown', () => location.reload()); }
+  };
+}
+
 async function boot() {
   let tracker = null;
   if (!kbOnly) {
     showScreen('loading');
-    try { await startCamera(video); } catch (e) { showScreen(e.kind || 'unknown', boot); return; }
+    const saved = localStorage.getItem('jinglejog.camera') || undefined;
+    try { await startCamera(video, saved); } catch (e) { showScreen(e.kind || 'unknown', boot); return; }
     try { tracker = await createTracker(); } catch (e) { console.error(e); showScreen('unknown', boot); return; }
   } else document.body.classList.add('kbonly');
   hideScreen();
+  if (!kbOnly) setupCameraPicker();
 
   const debug = tracker ? createDebug(document.getElementById('debug'), video) : null;
   if (debug) debug.setDelegate(tracker.delegate);

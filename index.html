@@ -39,7 +39,7 @@
     #hud-top .hud-bar { width: 420px; height: 22px; }
     #banner { position: absolute; top: 28%; left: 0; right: 0; text-align: center; font-size: 4rem; font-weight: 900; transition: opacity .4s; opacity: 0; }
     #prompt .card .score { font-size: 4rem; font-weight: 900; } #prompt .best { color: #ffd34d; font-weight: 800; }
-    #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: .55; }
+    #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1); opacity: .55; }
     body.playing #video { inset: auto 12px 12px auto; width: 380px; height: 214px; opacity: 1; border-radius: 12px; border: 3px solid rgba(255,255,255,.8); }
     #debug { position: absolute; inset: 0; width: 100%; height: 100%; }
     #screen { z-index: 10; position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; background: rgba(11,27,58,.94); padding: 24px; }
@@ -57,6 +57,8 @@
     #prompt .big { font-size: 6rem; } #prompt h1 { font-size: 3.4rem; margin: 0; } #prompt h2 { font-size: 2.4rem; margin: 0 0 .5rem; }
     #prompt p { font-size: 1.6rem; margin: .4rem 0; } #prompt .small { font-size: 1rem; opacity: .7; }
     #gtext { position: fixed; z-index: 6; left: 12px; top: 120px; font-size: 2.4rem; font-weight: 900; color: #fff; text-shadow: 0 2px 6px #000; white-space: pre; pointer-events: none; }
+    #camsel { position: fixed; z-index: 30; top: 12px; right: 12px; display: none; font: inherit; font-size: 1.1rem; font-weight: 800; padding: .4rem .8rem; border-radius: 999px; border: 3px solid #ffb3d9; background: #fff7fb; color: #7a2d63; max-width: 320px; }
+    body:not(.playing) #camsel.multi { display: block; }
     #hint { z-index: 5; position: fixed; left: 12px; bottom: 10px; font-size: .9rem; opacity: .75; }
 
     /* Cute and charming: soft pastels, round shapes, bouncy motion */
@@ -101,6 +103,7 @@
   </div>
   <div id="hud"></div>
   <div id="gtext"></div>
+  <select id="camsel" title="Camera"></select>
   <div id="sound">🔊 Click anywhere to turn on sound</div>
   <div id="prompt"></div>
   <div id="screen"></div>
