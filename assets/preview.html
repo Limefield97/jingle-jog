@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Jingle Jog art + sound preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+<style>
+ html,body{margin:0;height:100%;background:#0b1b3a;color:#fff;font-family:system-ui,sans-serif}
+ canvas{display:block;width:100%;height:100%}
+ #ui{position:fixed;left:0;top:0;right:0;padding:8px;display:flex;flex-wrap:wrap;gap:6px;background:rgba(11,27,58,.8);max-height:40vh;overflow:auto}
+ button,select{font-size:14px;padding:5px 10px;border-radius:999px;border:0;background:#ffd34d;color:#3a2400;cursor:pointer}
+ select{border-radius:8px} .grp{display:flex;gap:4px;flex-wrap:wrap;align-items:center;padding-right:10px;border-right:1px solid #345}
+ label{font-size:12px;opacity:.8}
+</style></head><body>
+<div id="ui"></div><canvas id="c"></canvas>
+<script type="module" src="preview.js"></script>
+</body></html>
