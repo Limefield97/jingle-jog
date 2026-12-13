@@ -49,6 +49,8 @@ async function boot() {
   const input = createInput({ video, tracker, debug, solo: true });
   const world = createWorld(document.getElementById('game'));
   const labels = ['You', 'P2'];
+  let playerCount = 1;
+  function setCount(n) { playerCount = n; input.setSolo(n === 1); labels[0] = n === 1 ? 'You' : 'P1'; }
   const settings = { mode: 'coop', assist: [false, false], avatars: [{ avatar: 'elf', color: 0 }, { avatar: 'snowman', color: 1 }] };
   const combo = [0, 0], comboAt = [-9, -9], lastLane = [0, 0];
   const soundHint = document.getElementById('sound');
@@ -83,6 +85,7 @@ async function boot() {
 
   function onSelect(id) {
     const [kind, val] = id.split(':');
+    if (mode === 'ready' && kind === 'players') { setCount(Number(val)); sfx.play('select'); beginCalibration(); return; }
     if (mode === 'setup') {
       if (kind === 'mode') settings.mode = val;
       else if (kind === 'assist') settings.assist[Number(val)] = !settings.assist[Number(val)];
@@ -95,6 +98,7 @@ async function boot() {
   }
   const hover = createHover(onSelect);
   addEventListener('keydown', (e) => {
+    if (mode === 'ready') { if (e.key === '1') setCount(1); else if (e.key === '2') setCount(2); return; }
     if (mode !== 'setup') return;
     if (e.key === '1') settings.mode = 'coop'; else if (e.key === '2') settings.mode = 'versus';
     else if (e.key === '3') settings.assist[0] = !settings.assist[0]; else if (e.key === '4') settings.assist[1] = !settings.assist[1];
@@ -114,10 +118,10 @@ async function boot() {
     inp.forEach((x, i) => { if (x.jump) jumpAt[i] = now; });
     gtext.textContent = (mode === 'run' || mode === 'countdown' || mode === 'setup') ? inp.map((x, i) => x.present
       ? `P${i + 1}  ${['◀ LEFT', '● MIDDLE', 'RIGHT ▶'][x.lane + 1]}${x.ducking ? '  ⬇ DUCK' : ''}${now - jumpAt[i] < 500 ? '  ⬆ JUMP' : ''}` : '').filter(Boolean).join('\n') : '';
-    if (mode === 'setup' || mode === 'results') hover.update(cursorPoints(inp), dt); else hover.hide();
+    if (mode === 'ready' || mode === 'setup' || mode === 'results') hover.update(cursorPoints(inp), dt); else hover.hide();
 
     if (mode === 'ready') {
-      showReady(maxHands(inp));
+      showReady(maxHands(inp), playerCount);
       if (anyHands(inp)) beginCalibration();
     } else if (mode === 'calibrating') {
       showCalibration(input.calibrationProgress(), modeT > 6);

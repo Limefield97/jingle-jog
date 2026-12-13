@@ -14,10 +14,11 @@ const ring = (p, label, color) => {
     <text x="75" y="88" text-anchor="middle" font-size="38" fill="#fff">${label}</text></svg>`;
 };
 
-export function showReady(handsProgress) {
-  showPrompt(`<div class="center"><div class="big">🙌</div><h1>Raise both hands</h1>
-    <p>Stand in your half, arms down.</p>${ring(handsProgress, '🙌', '#ffd34d')}
-    <p class="small">Keyboard: Space</p></div>`);
+export function showReady(handsProgress, count = 1) {
+  showPrompt(`<div class="center"><div class="big">🎄</div><h1>Jingle Jog</h1>
+    <div class="row">${btn('players:1', '🧍 1 Player', count === 1)}${btn('players:2', '🧍🧍 2 Players', count === 2)}</div>
+    <p>Hold a hand over a button, or raise both hands to go</p>${ring(handsProgress, '🙌', '#ff8fc2')}
+    <p class="small">Keyboard: 1 or 2, then Space</p></div>`);
 }
 
 // progress per slot: number 0..1, or null when nobody is in that half.
@@ -48,7 +49,7 @@ export function showSetup(st) {
   }).join('');
   showPrompt(`<div class="center"><h1>${two ? 'Pick your game' : 'Ready?'}</h1>${modeRow}<div class="row">${cards}</div>
     <p>Raise both hands to start</p>${ring(st.handsProgress, '🙌', '#ff8fc2')}
-    <p class="small">${st.kbOnly ? 'Keyboard: A/D lanes, W jump, S duck, 3 helper, Space starts' : 'Hold a hand over a button to pick it'}</p></div>`);
+    <p class="small">${st.kbOnly ? 'Keyboard: P1 A/D/W/S, P2 arrows, 3/4 helper, Space starts' : 'Hold a hand over a button to pick it'}</p></div>`);
 }
 
 // data: {mode, players:[{label, score, presents, distance, best, winner, awards}], team:{score, presents, goal, sackFull, gifts, best}}

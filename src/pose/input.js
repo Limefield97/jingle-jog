@@ -9,7 +9,7 @@ import { createKeyboard } from './keyboard.js';
 
 const KB_HOLD_MS = 4000;   // keyboard keeps control of a slot this long after the last key
 
-export function createInput({ video, tracker, debug, solo = false }) {
+export function createInput({ video, tracker, debug, solo = true }) {
   const soloDet = createSoloDetector();
   let soloSeen = -9;
   const players = createPlayers();
@@ -91,6 +91,8 @@ export function createInput({ video, tracker, debug, solo = false }) {
 
   return {
     hasPose: !!tracker,
+    setSolo(v) { solo = !!v; slots.forEach((s) => { s.det = null; s.g = null; s.calibration = null; s.meas.reset(); }); },
+    get solo() { return solo; },
     startCalibration() {
       if (solo) return;
       calibrating = true; pending = [null, null];
