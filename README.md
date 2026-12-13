@@ -27,3 +27,5 @@ npm test
 - Phase 3: one-player runner. Three.js world, 12 track patterns, presents, reindeer / logs / garlands, 5 s warm-up, one hit ends the run, results with personal best. Placeholder art; hooks in `docs/ART-HOOKS.md`.
 - Phase 4: two players side by side, co-op (team sack goal, Team Gift, Snow Angel rescue) and versus (winner by score, awards), kid helper toggle, hover-to-select menus. Done.
 
+
+Play online: https://limefield97.github.io/jingle-jog/
